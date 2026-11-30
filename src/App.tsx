@@ -1,3 +1,3 @@
 export default function App() {
-  return <main>Sumdash</main>
+  return <main>Sumdash</main>;
 }
