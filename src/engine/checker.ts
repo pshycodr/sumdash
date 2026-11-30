@@ -178,24 +178,32 @@ function containsAddSub(node: MathNode): boolean {
   return found;
 }
 
-function hasUnexpandedBrackets(node: MathNode): boolean {
-  let unexpanded = false;
-  node.traverse((n) => {
-    if (isParenthesisNode(n) && containsAddSub(n.content)) {
-      unexpanded = true;
+function hasUnexpandedBrackets(node: MathNode, parentOp?: string): boolean {
+  if (isParenthesisNode(node)) {
+    if (parentOp !== "/" && containsAddSub(node.content)) {
+      return true;
     }
-    if (isOperatorNode(n)) {
-      if (n.op === "*" || n.op === "/") {
-        if (n.args.some((arg) => containsAddSub(arg))) {
-          unexpanded = true;
-        }
-      }
-      if (n.op === "^" && n.args[0] && containsAddSub(n.args[0])) {
-        unexpanded = true;
+    return hasUnexpandedBrackets(node.content, parentOp);
+  }
+  if (isOperatorNode(node)) {
+    if (node.op === "*") {
+      if (node.args.some((arg) => containsAddSub(arg))) {
+        return true;
       }
     }
-  });
-  return unexpanded;
+    if (node.op === "^" && node.args[0] && containsAddSub(node.args[0])) {
+      return true;
+    }
+    if (node.op === "/") {
+      const denom = node.args[1];
+      if (denom && containsAddSub(denom)) {
+        return true;
+      }
+      return node.args.some((arg) => hasUnexpandedBrackets(arg, "/"));
+    }
+    return node.args.some((arg) => hasUnexpandedBrackets(arg, node.op));
+  }
+  return false;
 }
 
 function extractMonomialKey(node: MathNode): { key: string; zeroCoeff: boolean } {
