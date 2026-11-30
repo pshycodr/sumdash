@@ -1,6 +1,16 @@
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
-import { ArrowRight, CheckCircle2, Pause, Play, SkipForward, Square, XCircle } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Flame,
+  Pause,
+  Play,
+  SkipForward,
+  Sparkles,
+  Square,
+  XCircle,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { AppShell } from "@/components/AppShell";
@@ -35,9 +45,20 @@ function formatMs(ms: number): string {
   return `${sec}.${tenths}s`;
 }
 
+const CHEER_MESSAGES = [
+  "Spot on!",
+  "Nailed it!",
+  "Sharp!",
+  "Boom!",
+  "Clean!",
+  "Nice!",
+  "On fire!",
+] as const;
+
 type FeedbackState = null | {
   kind: "correct" | "wrong" | "timeout";
   reason?: string;
+  cheer?: string;
   expectedDisplay: string;
 };
 
@@ -58,6 +79,7 @@ export function PlayPage() {
   const [activeField, setActiveField] = useState<"a" | "b">("a");
   const [unreadableMsg, setUnreadableMsg] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
+  const [combo, setCombo] = useState(0);
   const [paused, setPaused] = useState(false);
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
 
@@ -118,6 +140,7 @@ export function PlayPage() {
       localDate: getLocalDateString(),
     });
     void triggerHaptic("wrong", haptics);
+    setCombo(0);
     setFeedback({ kind: "timeout", expectedDisplay });
   }, [currentProblem, feedback, haptics, sessionId]);
 
@@ -258,9 +281,18 @@ export function PlayPage() {
     });
 
     void triggerHaptic(result.outcome, haptics);
+    const nextCombo = result.outcome === "correct" ? combo + 1 : 0;
+    setCombo(nextCombo);
+    const cheer =
+      result.outcome === "correct"
+        ? nextCombo >= 5
+          ? `${nextCombo}× Streak!`
+          : CHEER_MESSAGES[index % CHEER_MESSAGES.length]
+        : undefined;
     setFeedback({
       kind: result.outcome,
       reason: result.reason,
+      cheer,
       expectedDisplay,
     });
   };
@@ -280,6 +312,7 @@ export function PlayPage() {
       answeredAt: Date.now(),
       localDate: getLocalDateString(),
     });
+    setCombo(0);
     await advanceQuestion();
   };
 
@@ -332,9 +365,17 @@ export function PlayPage() {
         {/* Prompt + stopwatch */}
         <div className="flex flex-1 flex-col justify-center gap-3">
           <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              {currentProblem.problemType.replaceAll("-", " ")}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                {currentProblem.problemType.replaceAll("-", " ")}
+              </span>
+              {combo >= 2 && (
+                <span className="animate-pop-in inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-400 tabular-nums">
+                  <Flame className="size-3.5" aria-hidden="true" />
+                  {combo}
+                </span>
+              )}
+            </div>
             <span
               className={cn(
                 "text-sm font-semibold tabular-nums",
@@ -357,7 +398,7 @@ export function PlayPage() {
                   </Button>
                 </div>
               ) : (
-                <p className="text-2xl font-bold leading-snug tracking-tight tabular-nums break-words">
+                <p className="text-3xl font-bold leading-snug tracking-tight tabular-nums break-words">
                   {currentProblem.prompt}
                 </p>
               )}
@@ -405,14 +446,23 @@ export function PlayPage() {
               </div>
             </div>
           ) : (
-            <div className="flex min-h-14 items-center rounded-lg border border-border bg-card px-4">
+            <div
+              className={cn(
+                "flex min-h-14 items-center rounded-xl border-2 bg-card px-4 transition-colors duration-150",
+                feedback?.kind === "correct"
+                  ? "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
+                  : feedback !== null
+                    ? "border-destructive bg-destructive/10"
+                    : "border-border",
+              )}
+            >
               <input
                 readOnly
                 inputMode="none"
                 value={fieldA}
                 placeholder="Tap keypad to answer"
                 aria-label="Answer"
-                className="w-full bg-transparent text-center text-xl font-semibold tabular-nums outline-none placeholder:text-sm placeholder:font-normal placeholder:text-muted-foreground"
+                className="w-full bg-transparent text-center text-2xl font-bold tabular-nums outline-none placeholder:text-sm placeholder:font-normal placeholder:text-muted-foreground"
               />
             </div>
           )}
@@ -428,25 +478,33 @@ export function PlayPage() {
           {feedback && (
             <div
               className={cn(
-                "flex items-center justify-between gap-3 rounded-lg border px-4 py-3",
+                "animate-pop-in flex items-center justify-between gap-3 rounded-xl border-2 px-4 py-3",
                 feedback.kind === "correct"
-                  ? "border-primary/40 bg-primary/10 text-foreground"
-                  : "border-destructive/40 bg-destructive/10 text-foreground",
+                  ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "border-destructive/60 bg-destructive/15 text-foreground",
               )}
             >
               <div className="flex items-center gap-2.5">
                 {feedback.kind === "correct" ? (
-                  <CheckCircle2 className="size-5 shrink-0 text-primary" />
+                  <CheckCircle2 className="size-6 shrink-0 text-emerald-500 dark:text-emerald-400" />
                 ) : (
-                  <XCircle className="size-5 shrink-0 text-destructive" />
+                  <XCircle className="size-6 shrink-0 text-destructive" />
                 )}
                 <div className="flex flex-col">
-                  <span className="text-sm font-semibold">
-                    {feedback.kind === "correct"
-                      ? "Correct"
-                      : feedback.kind === "timeout"
-                        ? "Time's up"
-                        : (feedback.reason ?? "Wrong")}
+                  <span className="flex items-center gap-1.5 text-base font-bold">
+                    {feedback.kind === "correct" ? (
+                      <>
+                        {feedback.cheer ?? "Correct!"}
+                        <Sparkles
+                          className="size-4 text-emerald-500 dark:text-emerald-400"
+                          aria-hidden="true"
+                        />
+                      </>
+                    ) : feedback.kind === "timeout" ? (
+                      "Time's up"
+                    ) : (
+                      (feedback.reason ?? "Wrong")
+                    )}
                   </span>
                   {feedback.kind !== "correct" && (
                     <span className="text-xs text-muted-foreground tabular-nums">
@@ -457,7 +515,11 @@ export function PlayPage() {
               </div>
               <Button
                 type="button"
-                className="min-h-12 px-4 font-semibold"
+                variant={feedback.kind === "correct" ? "default" : "secondary"}
+                className={cn(
+                  "min-h-12 px-4 font-semibold",
+                  feedback.kind === "correct" && "bg-emerald-600 text-white hover:bg-emerald-500",
+                )}
                 onClick={() => void advanceQuestion()}
               >
                 Next

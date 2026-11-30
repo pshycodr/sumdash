@@ -17,11 +17,11 @@ export function AppShell({
   hideNav?: boolean;
 }) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-background text-foreground">
+    <div className="mx-auto flex min-h-dvh w-full sm:max-w-[480px] flex-col bg-background text-foreground">
       <main
         className={cn(
-          "safe-top flex flex-1 flex-col px-4 pt-3",
-          hideNav ? "safe-bottom pb-3" : "pb-20",
+          "safe-top flex flex-1 flex-col px-3 pt-2.5",
+          hideNav ? "safe-bottom pb-2.5" : "pb-20",
         )}
       >
         {children}
@@ -30,7 +30,7 @@ export function AppShell({
       {!hideNav && (
         <nav
           aria-label="Primary"
-          className="safe-bottom fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-border bg-background/95 backdrop-blur-sm"
+          className="safe-bottom fixed inset-x-0 bottom-0 z-40 mx-auto w-full sm:max-w-[480px] border-t border-border bg-background/95 backdrop-blur-sm"
         >
           <div className="grid grid-cols-3">
             {NAV_ITEMS.map(({ to, label, icon: Icon }) => (

@@ -1,4 +1,14 @@
-import { ArrowRight, Flame, Play, RotateCcw } from "lucide-react";
+import {
+  ArrowRight,
+  Flame,
+  Grid3x3,
+  Layers,
+  Play,
+  Rocket,
+  RotateCcw,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { AppShell } from "@/components/AppShell";
@@ -16,7 +26,30 @@ import {
 import { APP_NAME } from "@/constants/app";
 import { abandonSession, db, getActiveSession, getLocalDateString, type SessionRecord } from "@/db";
 import { computeStreaks } from "@/db/stats";
-import { CATEGORIES, getCategoryMeta } from "@/engine";
+import { CATEGORIES, type CategoryId, getCategoryMeta } from "@/engine";
+
+const CATEGORY_STYLE: Record<CategoryId, { icon: typeof Grid3x3; badgeClass: string }> = {
+  tables: {
+    icon: Grid3x3,
+    badgeClass: "bg-amber-500/15 text-amber-500 dark:text-amber-400",
+  },
+  mixed: {
+    icon: Zap,
+    badgeClass: "bg-sky-500/15 text-sky-500 dark:text-sky-400",
+  },
+  big: {
+    icon: Rocket,
+    badgeClass: "bg-violet-500/15 text-violet-500 dark:text-violet-400",
+  },
+  bodmas: {
+    icon: Layers,
+    badgeClass: "bg-rose-500/15 text-rose-500 dark:text-rose-400",
+  },
+  algebra: {
+    icon: Sparkles,
+    badgeClass: "bg-emerald-500/15 text-emerald-500 dark:text-emerald-400",
+  },
+};
 import { useActiveSessionStore } from "@/stores/session";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -138,7 +171,7 @@ export function HomePage() {
         <Card>
           <CardContent className="flex items-center justify-between py-4">
             <div className="flex items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-secondary text-primary">
+              <div className="flex size-12 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500 dark:text-amber-400">
                 <Flame className="size-6" aria-hidden="true" />
               </div>
               <div className="flex flex-col">
@@ -184,26 +217,37 @@ export function HomePage() {
         <section className="flex flex-col gap-2.5">
           <h2 className="text-sm font-semibold text-muted-foreground">Categories</h2>
           <div className="grid grid-cols-1 gap-2.5">
-            {CATEGORIES.map((cat) => (
-              <Card
-                key={cat.id}
-                className="cursor-pointer transition-colors duration-150 active:bg-accent/50"
-                onClick={() => navigate(`/setup/${cat.id}`)}
-              >
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 py-3.5">
-                  <div className="flex flex-col gap-0.5 pr-2">
-                    <CardTitle className="text-base">{cat.name}</CardTitle>
-                    <CardDescription className="text-xs">{cat.description}</CardDescription>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Badge variant="outline" className="tabular-nums">
-                      {cat.levels.length} {cat.levels.length === 1 ? "level" : "levels"}
-                    </Badge>
-                    <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
-                  </div>
-                </CardHeader>
-              </Card>
-            ))}
+            {CATEGORIES.map((cat) => {
+              const style = CATEGORY_STYLE[cat.id];
+              const Icon = style.icon;
+              return (
+                <Card
+                  key={cat.id}
+                  className="cursor-pointer transition-colors duration-150 active:bg-accent/50"
+                  onClick={() => navigate(`/setup/${cat.id}`)}
+                >
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 py-3.5">
+                    <div className="flex items-center gap-3 pr-2">
+                      <div
+                        className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${style.badgeClass}`}
+                      >
+                        <Icon className="size-5" aria-hidden="true" />
+                      </div>
+                      <div className="flex flex-col gap-0.5">
+                        <CardTitle className="text-base">{cat.name}</CardTitle>
+                        <CardDescription className="text-xs">{cat.description}</CardDescription>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge variant="outline" className="tabular-nums">
+                        {cat.levels.length} {cat.levels.length === 1 ? "level" : "levels"}
+                      </Badge>
+                      <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                    </div>
+                  </CardHeader>
+                </Card>
+              );
+            })}
           </div>
         </section>
       </div>

@@ -135,12 +135,21 @@ export function ReportPage() {
       <div className="flex flex-col gap-4 pb-6">
         <header className="flex items-center justify-between pt-1">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Session Report</h1>
+            <h1 className="text-xl font-bold tracking-tight">
+              {accuracyPct >= 90
+                ? "Unstoppable!"
+                : accuracyPct >= 70
+                  ? "Solid Run!"
+                  : "Session Report"}
+            </h1>
             <p className="text-xs text-muted-foreground">
               {meta.name} · {formatDuration(report.durationMs)}
             </p>
           </div>
-          <Badge variant="secondary" className="text-base font-bold tabular-nums">
+          <Badge
+            variant={accuracyPct >= 70 ? "default" : "secondary"}
+            className="text-base font-bold tabular-nums"
+          >
             {accuracyPct}%
           </Badge>
         </header>
