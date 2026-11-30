@@ -1,6 +1,6 @@
 import { BarChart3, Home, Settings } from "lucide-react";
 import type { ReactNode } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -16,12 +16,15 @@ export function AppShell({
   children: ReactNode;
   hideNav?: boolean;
 }) {
+  const location = useLocation();
+
   return (
     <div className="mx-auto flex min-h-dvh w-full sm:max-w-[480px] flex-col bg-background text-foreground">
       <main
+        key={location.pathname}
         className={cn(
-          "safe-top flex flex-1 flex-col px-3 pt-2.5",
-          hideNav ? "safe-bottom pb-2.5" : "pb-20",
+          "animate-page-enter safe-top flex flex-1 flex-col px-3 pt-2.5",
+          hideNav ? "safe-bottom pb-2.5" : "pb-22",
         )}
       >
         {children}
@@ -30,9 +33,9 @@ export function AppShell({
       {!hideNav && (
         <nav
           aria-label="Primary"
-          className="safe-bottom fixed inset-x-0 bottom-0 z-40 mx-auto w-full sm:max-w-[480px] border-t border-border bg-background/95 backdrop-blur-sm"
+          className="safe-bottom fixed inset-x-0 bottom-0 z-40 mx-auto w-full sm:max-w-[480px] border-t border-border/60 bg-background/90 backdrop-blur-md"
         >
-          <div className="grid grid-cols-3">
+          <div className="grid grid-cols-3 px-2 py-1">
             {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -40,13 +43,24 @@ export function AppShell({
                 end={to === "/"}
                 className={({ isActive }) =>
                   cn(
-                    "flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-150",
+                    "flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-medium transition-all duration-150 active:scale-95",
                     isActive ? "text-primary" : "text-muted-foreground active:text-foreground",
                   )
                 }
               >
-                <Icon className="size-5" aria-hidden="true" />
-                <span>{label}</span>
+                {({ isActive }) => (
+                  <>
+                    <div
+                      className={cn(
+                        "flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150",
+                        isActive ? "bg-primary/15" : "bg-transparent",
+                      )}
+                    >
+                      <Icon className="size-5" aria-hidden="true" />
+                    </div>
+                    <span>{label}</span>
+                  </>
+                )}
               </NavLink>
             ))}
           </div>

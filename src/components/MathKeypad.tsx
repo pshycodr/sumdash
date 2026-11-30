@@ -58,9 +58,9 @@ export function MathKeypad({
     const algebraRow = ["x", "y", "²", "(", ")", "^"];
     const opsRow = ["+", "−", "×", "÷", "/"];
     const numRows = [
-      ["7", "8", "9"],
-      ["4", "5", "6"],
       ["1", "2", "3"],
+      ["4", "5", "6"],
+      ["7", "8", "9"],
     ];
 
     return (
@@ -228,7 +228,7 @@ function NumericGrid({
   return (
     <div className="grid grid-cols-4 gap-2">
       <div className="col-span-3 grid grid-cols-3 gap-2">
-        {["7", "8", "9", "4", "5", "6", "1", "2", "3"].map((k) => (
+        {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((k) => (
           <KeyBtn key={k} label={k} disabled={disabled} onPress={() => onKey(k)} />
         ))}
         <KeyBtn label={extraLeftKey} disabled={disabled} onPress={() => onKey(extraLeftKey)} />

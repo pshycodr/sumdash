@@ -1,20 +1,9 @@
-import {
-  ArrowRight,
-  Flame,
-  Grid3x3,
-  Layers,
-  Play,
-  Rocket,
-  RotateCcw,
-  Sparkles,
-  Zap,
-} from "lucide-react";
+import { ChevronRight, Flame, Play, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { AppShell } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -27,34 +16,60 @@ import { APP_NAME } from "@/constants/app";
 import { abandonSession, db, getActiveSession, getLocalDateString, type SessionRecord } from "@/db";
 import { computeStreaks } from "@/db/stats";
 import { CATEGORIES, type CategoryId, getCategoryMeta } from "@/engine";
-
-const CATEGORY_STYLE: Record<CategoryId, { icon: typeof Grid3x3; badgeClass: string }> = {
-  tables: {
-    icon: Grid3x3,
-    badgeClass: "bg-amber-500/15 text-amber-500 dark:text-amber-400",
-  },
-  mixed: {
-    icon: Zap,
-    badgeClass: "bg-sky-500/15 text-sky-500 dark:text-sky-400",
-  },
-  big: {
-    icon: Rocket,
-    badgeClass: "bg-violet-500/15 text-violet-500 dark:text-violet-400",
-  },
-  bodmas: {
-    icon: Layers,
-    badgeClass: "bg-rose-500/15 text-rose-500 dark:text-rose-400",
-  },
-  algebra: {
-    icon: Sparkles,
-    badgeClass: "bg-emerald-500/15 text-emerald-500 dark:text-emerald-400",
-  },
-};
+import { cn } from "@/lib/utils";
 import { useActiveSessionStore } from "@/stores/session";
 import { useSettingsStore } from "@/stores/settings";
 
+type TileMeta = {
+  glyph: string;
+  subtitle: string;
+  accentBg: string;
+  accentText: string;
+  accentBorder: string;
+  wide?: boolean;
+};
+
+const TILE_META: Record<CategoryId, TileMeta> = {
+  tables: {
+    glyph: "×",
+    subtitle: "11–99 · Quick drills",
+    accentBg: "bg-amber-500/15",
+    accentText: "text-amber-500 dark:text-amber-400",
+    accentBorder: "border-amber-500/25",
+    wide: true,
+  },
+  mixed: {
+    glyph: "+ −",
+    subtitle: "Up to 99",
+    accentBg: "bg-sky-500/15",
+    accentText: "text-sky-500 dark:text-sky-400",
+    accentBorder: "border-sky-500/25",
+  },
+  big: {
+    glyph: "101+",
+    subtitle: "101–150",
+    accentBg: "bg-violet-500/15",
+    accentText: "text-violet-500 dark:text-violet-400",
+    accentBorder: "border-violet-500/25",
+  },
+  bodmas: {
+    glyph: "( )²",
+    subtitle: "4 stages",
+    accentBg: "bg-rose-500/15",
+    accentText: "text-rose-500 dark:text-rose-400",
+    accentBorder: "border-rose-500/25",
+  },
+  algebra: {
+    glyph: "x²",
+    subtitle: "Simple–Tough",
+    accentBg: "bg-emerald-500/15",
+    accentText: "text-emerald-500 dark:text-emerald-400",
+    accentBorder: "border-emerald-500/25",
+  },
+};
+
 function ProgressRing({ current, goal }: { current: number; goal: number }) {
-  const size = 64;
+  const size = 68;
   const stroke = 6;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -62,8 +77,8 @@ function ProgressRing({ current, goal }: { current: number; goal: number }) {
   const offset = circumference * (1 - pct);
 
   return (
-    <div className="relative flex size-16 items-center justify-center">
-      <svg className="size-16 -rotate-90" viewBox={`0 0 ${size} ${size}`}>
+    <div className="relative flex size-[68px] shrink-0 items-center justify-center">
+      <svg className="size-[68px] -rotate-90" viewBox={`0 0 ${size} ${size}`}>
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -71,7 +86,7 @@ function ProgressRing({ current, goal }: { current: number; goal: number }) {
           fill="none"
           stroke="currentColor"
           strokeWidth={stroke}
-          className="text-muted"
+          className="text-muted/60"
         />
         <circle
           cx={size / 2}
@@ -83,12 +98,13 @@ function ProgressRing({ current, goal }: { current: number; goal: number }) {
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          className="text-primary transition-all duration-200"
+          className="text-primary transition-all duration-300"
         />
       </svg>
-      <span className="absolute text-xs font-semibold tabular-nums">
-        {current}/{goal}
-      </span>
+      <div className="absolute flex flex-col items-center leading-none">
+        <span className="text-xs font-bold tabular-nums">{current}</span>
+        <span className="text-[10px] text-muted-foreground tabular-nums">/{goal}</span>
+      </div>
     </div>
   );
 }
@@ -152,100 +168,127 @@ export function HomePage() {
   };
 
   const lastMeta = lastConfig ? getCategoryMeta(lastConfig.category) : null;
+  const remainingToday = Math.max(0, dailyGoal - streakInfo.todayAnswered);
 
   return (
     <AppShell>
       <div className="flex flex-col gap-4">
         <header className="flex items-center justify-between pt-1">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">{APP_NAME}</h1>
-            <p className="text-xs text-muted-foreground">
-              Offline mental math &amp; algebra practice
-            </p>
+          <div className="flex items-center gap-2">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-black text-primary-foreground">
+              Σ
+            </div>
+            <h1 className="text-xl font-bold tracking-tight">{APP_NAME}</h1>
           </div>
-          <Badge variant={streakInfo.todayQualified ? "default" : "secondary"}>
-            {streakInfo.todayQualified ? "Goal met" : "In progress"}
+          <Badge
+            variant={streakInfo.todayQualified ? "default" : "secondary"}
+            className="gap-1 px-2.5 py-1 text-xs font-semibold"
+          >
+            {streakInfo.todayQualified && <Sparkles className="size-3" aria-hidden="true" />}
+            {streakInfo.todayQualified ? "Goal met" : `${remainingToday} left today`}
           </Badge>
         </header>
 
-        <Card>
-          <CardContent className="flex items-center justify-between py-4">
-            <div className="flex items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500 dark:text-amber-400">
-                <Flame className="size-6" aria-hidden="true" />
+        {/* Hero Streak + Quick Resume */}
+        <section className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-card via-card to-primary/10 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5">
+              <div className="flex size-13 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-500 dark:text-amber-400">
+                <Flame className="size-7" aria-hidden="true" />
               </div>
               <div className="flex flex-col">
-                <span className="text-2xl font-bold leading-none tabular-nums">
-                  {streakInfo.currentStreak}{" "}
-                  <span className="text-sm font-normal text-muted-foreground">
-                    {streakInfo.currentStreak === 1 ? "day" : "days"}
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-3xl font-extrabold leading-none tracking-tight tabular-nums">
+                    {streakInfo.currentStreak}
                   </span>
-                </span>
+                  <span className="text-sm font-semibold text-muted-foreground">day streak</span>
+                </div>
                 <span className="mt-1 text-xs text-muted-foreground">
                   {streakInfo.todayQualified
-                    ? "Daily goal complete"
-                    : `${Math.max(0, dailyGoal - streakInfo.todayAnswered)} more today to keep streak`}
+                    ? "Daily target locked in!"
+                    : streakInfo.todayAnswered > 0
+                      ? "Keep going — almost there"
+                      : "Start a quick round to build momentum"}
                 </span>
               </div>
             </div>
             <ProgressRing current={streakInfo.todayAnswered} goal={dailyGoal} />
-          </CardContent>
-        </Card>
+          </div>
 
-        {lastConfig && lastMeta && (
-          <Button
-            type="button"
-            size="lg"
-            className="h-14 justify-between px-4"
-            onClick={() => void handlePlayAgain()}
-          >
-            <div className="flex items-center gap-3 text-left">
-              <RotateCcw className="size-5 shrink-0" aria-hidden="true" />
-              <div className="flex flex-col">
-                <span className="text-sm font-semibold">Play again</span>
-                <span className="text-xs opacity-80">
-                  {lastMeta.name} ·{" "}
-                  {lastMeta.levels[lastConfig.level - 1]?.label ?? `Level ${lastConfig.level}`} ·{" "}
-                  {lastConfig.mode === "endless" ? "Endless" : `${lastConfig.targetCount} Qs`}
-                </span>
+          {lastConfig && lastMeta && (
+            <button
+              type="button"
+              onClick={() => void handlePlayAgain()}
+              className="mt-4 flex min-h-13 w-full items-center justify-between rounded-xl bg-primary px-4 py-2.5 text-primary-foreground transition-transform duration-100 active:scale-[0.98]"
+            >
+              <div className="flex items-center gap-2.5 text-left">
+                <RotateCcw className="size-4 shrink-0" aria-hidden="true" />
+                <div className="flex flex-col">
+                  <span className="text-sm font-bold leading-tight">Play again</span>
+                  <span className="text-[11px] opacity-85">
+                    {lastMeta.name} ·{" "}
+                    {lastMeta.levels[lastConfig.level - 1]?.label ?? `Level ${lastConfig.level}`} ·{" "}
+                    {lastConfig.mode === "endless" ? "Endless" : `${lastConfig.targetCount} Qs`}
+                  </span>
+                </div>
               </div>
-            </div>
-            <Play className="size-4 shrink-0" aria-hidden="true" />
-          </Button>
-        )}
+              <Play className="size-4 shrink-0 fill-current" aria-hidden="true" />
+            </button>
+          )}
+        </section>
 
+        {/* Bento Category Grid */}
         <section className="flex flex-col gap-2.5">
-          <h2 className="text-sm font-semibold text-muted-foreground">Categories</h2>
-          <div className="grid grid-cols-1 gap-2.5">
-            {CATEGORIES.map((cat) => {
-              const style = CATEGORY_STYLE[cat.id];
-              const Icon = style.icon;
+          <div className="flex items-center justify-between px-0.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Choose Mode
+            </h2>
+            <span className="text-xs text-muted-foreground">5 tracks</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {CATEGORIES.map((cat, idx) => {
+              const tile = TILE_META[cat.id];
               return (
-                <Card
+                <button
                   key={cat.id}
-                  className="cursor-pointer transition-colors duration-150 active:bg-accent/50"
+                  type="button"
+                  style={{ animationDelay: `${idx * 35}ms` }}
                   onClick={() => navigate(`/setup/${cat.id}`)}
+                  className={cn(
+                    "animate-stagger-in group flex flex-col justify-between rounded-2xl border bg-card p-3.5 text-left transition-all duration-150 active:scale-[0.97] active:bg-accent/50",
+                    tile.accentBorder,
+                    tile.wide ? "col-span-2 min-h-24" : "min-h-32",
+                  )}
                 >
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 py-3.5">
-                    <div className="flex items-center gap-3 pr-2">
-                      <div
-                        className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${style.badgeClass}`}
-                      >
-                        <Icon className="size-5" aria-hidden="true" />
-                      </div>
-                      <div className="flex flex-col gap-0.5">
-                        <CardTitle className="text-base">{cat.name}</CardTitle>
-                        <CardDescription className="text-xs">{cat.description}</CardDescription>
-                      </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      className={cn(
+                        "inline-flex h-10 min-w-10 items-center justify-center rounded-xl px-2.5 text-base font-extrabold tracking-tight tabular-nums",
+                        tile.accentBg,
+                        tile.accentText,
+                      )}
+                    >
+                      {tile.glyph}
+                    </span>
+                    <ChevronRight
+                      className="size-4 text-muted-foreground/70 transition-transform duration-150 group-active:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </div>
+
+                  <div className="mt-3 flex items-end justify-between gap-2">
+                    <div className="flex flex-col">
+                      <span className="text-base font-bold leading-tight">{cat.name}</span>
+                      <span className="mt-0.5 text-xs text-muted-foreground">{tile.subtitle}</span>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Badge variant="outline" className="tabular-nums">
-                        {cat.levels.length} {cat.levels.length === 1 ? "level" : "levels"}
+                    {tile.wide && (
+                      <Badge variant="secondary" className="text-[11px] tabular-nums">
+                        {cat.levels.length} levels
                       </Badge>
-                      <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
-                    </div>
-                  </CardHeader>
-                </Card>
+                    )}
+                  </div>
+                </button>
               );
             })}
           </div>
