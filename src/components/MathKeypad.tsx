@@ -1,0 +1,264 @@
+import { Check, Delete } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Answer } from "@/engine";
+import { cn } from "@/lib/utils";
+
+type MathKeypadProps = {
+  answerKind: Answer["kind"];
+  disabled?: boolean;
+  onKey: (key: string) => void;
+  onBackspace: () => void;
+  onSubmit: () => void;
+  onNextField?: () => void;
+  hasSecondField?: boolean;
+};
+
+function KeyBtn({
+  label,
+  onPress,
+  disabled,
+  variant = "secondary",
+  className,
+  ariaLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  variant?: "secondary" | "outline" | "default";
+  className?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      disabled={disabled}
+      aria-label={ariaLabel ?? label}
+      onClick={onPress}
+      className={cn(
+        "h-12 min-h-12 text-lg font-medium tabular-nums active:scale-[0.97] transition-transform duration-100",
+        className,
+      )}
+    >
+      {label}
+    </Button>
+  );
+}
+
+export function MathKeypad({
+  answerKind,
+  disabled = false,
+  onKey,
+  onBackspace,
+  onSubmit,
+  onNextField,
+  hasSecondField = false,
+}: MathKeypadProps) {
+  if (answerKind === "expression") {
+    const algebraRow = ["x", "y", "²", "(", ")", "^"];
+    const opsRow = ["+", "−", "×", "÷", "/"];
+    const numRows = [
+      ["7", "8", "9"],
+      ["4", "5", "6"],
+      ["1", "2", "3"],
+    ];
+
+    return (
+      <div className="flex flex-col gap-1.5 select-none">
+        <div className="grid grid-cols-6 gap-1.5">
+          {algebraRow.map((k) => (
+            <KeyBtn
+              key={k}
+              label={k}
+              variant="outline"
+              disabled={disabled}
+              onPress={() => onKey(k)}
+            />
+          ))}
+        </div>
+        <div className="grid grid-cols-5 gap-1.5">
+          {opsRow.map((k) => (
+            <KeyBtn
+              key={k}
+              label={k}
+              variant="outline"
+              disabled={disabled}
+              onPress={() => onKey(k)}
+            />
+          ))}
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          <div className="col-span-3 grid grid-cols-3 gap-1.5">
+            {numRows.flat().map((k) => (
+              <KeyBtn key={k} label={k} disabled={disabled} onPress={() => onKey(k)} />
+            ))}
+            <KeyBtn label="." disabled={disabled} onPress={() => onKey(".")} />
+            <KeyBtn label="0" disabled={disabled} onPress={() => onKey("0")} />
+            <KeyBtn label="a" disabled={disabled} onPress={() => onKey("a")} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              aria-label="Backspace"
+              onClick={onBackspace}
+              className="h-12 min-h-12 flex-1"
+            >
+              <Delete className="size-5" />
+            </Button>
+            <KeyBtn label="b" variant="outline" disabled={disabled} onPress={() => onKey("b")} />
+            <Button
+              type="button"
+              disabled={disabled}
+              aria-label="Submit"
+              onClick={onSubmit}
+              className="h-24 min-h-12 flex-[2] text-base font-semibold"
+            >
+              <Check className="size-5" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (answerKind === "inequality") {
+    const ineqKeys = ["<", ">", "≤", "≥", "x"];
+    return (
+      <div className="flex flex-col gap-1.5 select-none">
+        <div className="grid grid-cols-5 gap-1.5">
+          {ineqKeys.map((k) => (
+            <KeyBtn
+              key={k}
+              label={k}
+              variant="outline"
+              disabled={disabled}
+              onPress={() => onKey(k)}
+            />
+          ))}
+        </div>
+        <NumericGrid
+          disabled={disabled}
+          onKey={onKey}
+          onBackspace={onBackspace}
+          onSubmit={onSubmit}
+          extraLeftKey="."
+        />
+      </div>
+    );
+  }
+
+  if (answerKind === "roots") {
+    return (
+      <div className="flex flex-col gap-1.5 select-none">
+        <div className="grid grid-cols-2 gap-1.5">
+          <KeyBtn
+            label=","
+            ariaLabel="Comma"
+            variant="outline"
+            disabled={disabled}
+            onPress={() => onKey(", ")}
+          />
+          <KeyBtn
+            label="±"
+            ariaLabel="Plus or minus"
+            variant="outline"
+            disabled={disabled}
+            onPress={() => onKey("±")}
+          />
+        </div>
+        <NumericGrid
+          disabled={disabled}
+          onKey={onKey}
+          onBackspace={onBackspace}
+          onSubmit={onSubmit}
+          extraLeftKey="."
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5 select-none">
+      <NumericGrid
+        disabled={disabled}
+        onKey={onKey}
+        onBackspace={onBackspace}
+        onSubmit={onSubmit}
+        extraLeftKey="."
+        onNextField={hasSecondField ? onNextField : undefined}
+      />
+    </div>
+  );
+}
+
+function NumericGrid({
+  disabled,
+  onKey,
+  onBackspace,
+  onSubmit,
+  extraLeftKey,
+  onNextField,
+}: {
+  disabled: boolean;
+  onKey: (key: string) => void;
+  onBackspace: () => void;
+  onSubmit: () => void;
+  extraLeftKey: string;
+  onNextField?: () => void;
+}) {
+  return (
+    <div className="grid grid-cols-4 gap-1.5">
+      <div className="col-span-3 grid grid-cols-3 gap-1.5">
+        {["7", "8", "9", "4", "5", "6", "1", "2", "3"].map((k) => (
+          <KeyBtn key={k} label={k} disabled={disabled} onPress={() => onKey(k)} />
+        ))}
+        <KeyBtn label={extraLeftKey} disabled={disabled} onPress={() => onKey(extraLeftKey)} />
+        <KeyBtn label="0" disabled={disabled} onPress={() => onKey("0")} />
+        <KeyBtn label="/" disabled={disabled} onPress={() => onKey("/")} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          aria-label="Backspace"
+          onClick={onBackspace}
+          className="h-12 min-h-12"
+        >
+          <Delete className="size-5" />
+        </Button>
+        <KeyBtn
+          label="−"
+          ariaLabel="Minus"
+          variant="outline"
+          disabled={disabled}
+          onPress={() => onKey("−")}
+        />
+        {onNextField ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            onClick={onNextField}
+            className="h-12 min-h-12 text-xs font-medium"
+          >
+            Next
+          </Button>
+        ) : (
+          <div className="hidden" />
+        )}
+        <Button
+          type="button"
+          disabled={disabled}
+          aria-label="Submit"
+          onClick={onSubmit}
+          className={cn("min-h-12 text-base font-semibold", onNextField ? "h-12" : "flex-1")}
+        >
+          <Check className="size-5" />
+        </Button>
+      </div>
+    </div>
+  );
+}
