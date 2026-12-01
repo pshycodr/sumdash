@@ -640,6 +640,69 @@ async function runStep6Check(page, baseUrl) {
   return results;
 }
 
+async function runStep7Check(page, baseUrl) {
+  const results = [];
+  const sqUrl = `file://${path.join(ROOT, "design/squared.html")}`;
+
+  for (const vp of VIEWPORTS) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    for (const theme of ["light", "dark"]) {
+      await page.goto(`${sqUrl}?state=settings${theme === "dark" ? "&theme=dark" : ""}`, {
+        waitUntil: "load",
+      });
+      await page.waitForTimeout(150);
+      const refSet = await page.evaluate(() => {
+        const erase = document.querySelector(".sq .erase");
+        const row = document.querySelector(".sq .row");
+        return {
+          eraseHeight: erase ? Math.round(erase.getBoundingClientRect().height) : 0,
+          eraseColor: erase ? getComputedStyle(erase).color : "",
+          rowMinHeight: row ? Math.round(row.getBoundingClientRect().height) : 0,
+        };
+      });
+
+      await page.goto(baseUrl);
+      await seedFixtureData(page);
+      await page.evaluate((t) => {
+        localStorage.setItem("CapacitorStorage.sumdash.theme", t);
+      }, theme);
+      await page.reload({ waitUntil: "networkidle" });
+      await dismissRecoveryIfOpen(page);
+
+      await page.locator('[data-id="tab-settings"]').click();
+      await page.waitForSelector(".sq .erase");
+      await page.waitForTimeout(250);
+
+      // Test White/Night toggle & Import backup with v1-backup.json on 412x915 light
+      if (vp.name === "412x915" && theme === "light") {
+        await page
+          .locator('[aria-label="Import backup file"]')
+          .setInputFiles(path.join(ROOT, "src/db/__tests__/fixtures/v1-backup.json"));
+        await page.waitForTimeout(250);
+      }
+
+      const errs = await checkInvariants(page, { checkSquaredFonts: true });
+      const appSet = await page.evaluate(() => {
+        const erase = document.querySelector(".sq .erase");
+        return {
+          eraseHeight: erase ? Math.round(erase.getBoundingClientRect().height) : 0,
+          eraseColor: erase ? getComputedStyle(erase).color : "",
+        };
+      });
+      if (Math.abs(appSet.eraseHeight - refSet.eraseHeight) > 2) {
+        errs.push(`eraseHeight diff: app=${appSet.eraseHeight} ref=${refSet.eraseHeight}`);
+      }
+      if (appSet.eraseColor !== refSet.eraseColor) {
+        errs.push(`eraseColor diff: app=${appSet.eraseColor} ref=${refSet.eraseColor}`);
+      }
+      const file = path.join(OUT_DIR, `settings-${vp.name}-${theme}.png`);
+      await page.screenshot({ path: file });
+      results.push({ state: `settings-${vp.name}-${theme}`, file, errs });
+    }
+  }
+  return results;
+}
+
 async function runStep2Check(page, baseUrl) {
   const results = [];
   const sqUrl = `file://${path.join(ROOT, "design/squared.html")}`;
@@ -784,6 +847,14 @@ async function main() {
     } else if (STEP === 6) {
       const results = await runStep6Check(page, baseUrl);
       console.log(JSON.stringify({ step: 6, consoleErrors, externalRequests, results }, null, 2));
+      const failed =
+        consoleErrors.length > 0 ||
+        externalRequests.length > 0 ||
+        results.some((r) => r.errs.length > 0);
+      if (failed) process.exitCode = 1;
+    } else if (STEP === 7) {
+      const results = await runStep7Check(page, baseUrl);
+      console.log(JSON.stringify({ step: 7, consoleErrors, externalRequests, results }, null, 2));
       const failed =
         consoleErrors.length > 0 ||
         externalRequests.length > 0 ||
