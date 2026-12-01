@@ -369,6 +369,112 @@ async function runStep3Check(page, baseUrl) {
   return results;
 }
 
+async function runStep4Check(page, baseUrl) {
+  const results = [];
+  const sqUrl = `file://${path.join(ROOT, "design/squared.html")}`;
+
+  for (const vp of VIEWPORTS) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    for (const theme of ["light", "dark"]) {
+      await page.goto(`${sqUrl}?state=results${theme === "dark" ? "&theme=dark" : ""}`, {
+        waitUntil: "load",
+      });
+      await page.waitForTimeout(150);
+      const refRes = await page.evaluate(() => {
+        const bar = document.querySelector(".sq .bar--results");
+        const score = document.querySelector(".sq .score > div");
+        const bars = document.querySelector(".sq .bars");
+        const btn = document.querySelector(".sq .actions .btn");
+        return {
+          barHeight: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+          scoreColor: score ? getComputedStyle(score).color : "",
+          barsHeight: bars ? Math.round(bars.getBoundingClientRect().height) : 0,
+          btnHeight: btn ? Math.round(btn.getBoundingClientRect().height) : 0,
+        };
+      });
+
+      await page.goto(baseUrl);
+      await seedFixtureData(page);
+      await page.evaluate((t) => {
+        localStorage.setItem("CapacitorStorage.sumdash.theme", t);
+        localStorage.setItem("CapacitorStorage.sumdash.autoAdvance", "false");
+      }, theme);
+      await page.reload({ waitUntil: "networkidle" });
+      await dismissRecoveryIfOpen(page);
+
+      // Start Tables and create 1 right, 1 wrong, 1 skipped
+      await page
+        .getByRole("button", { name: /Tables/i })
+        .last()
+        .click();
+      await page.getByRole("button", { name: /Start Practice/i }).click();
+      await page.waitForSelector(".sq .play");
+
+      const qText = (await page.locator(".sq .question").textContent()) ?? "";
+      const parts = qText.split("×").map((s) => Number.parseInt(s.trim(), 10));
+      const prod = String((parts[0] || 2) * (parts[1] || 2));
+      for (const ch of prod) {
+        await page.locator(".sq .pad button", { hasText: new RegExp(`^${ch}$`) }).click();
+      }
+      await page.getByRole("button", { name: "Submit" }).click();
+      await page.waitForTimeout(100);
+      await page.getByRole("button", { name: "Submit" }).click(); // Next
+
+      await page.locator(".sq .pad button", { hasText: /^9$/ }).click();
+      await page.locator(".sq .pad button", { hasText: /^9$/ }).click();
+      await page.locator(".sq .pad button", { hasText: /^9$/ }).click();
+      await page.getByRole("button", { name: "Submit" }).click();
+      await page.waitForTimeout(100);
+      await page.getByRole("button", { name: "Submit" }).click(); // Next
+
+      await page.getByRole("button", { name: /Skip/i }).click();
+      await page.getByRole("button", { name: "End sheet" }).click();
+      await page.locator(".sq .cover .btn").click();
+      await page.waitForSelector(".sq .score");
+      await page.waitForTimeout(650);
+
+      const errs = await checkInvariants(page, { checkSquaredFonts: true });
+      const appRes = await page.evaluate(() => {
+        const bar = document.querySelector(".sq .bar--results");
+        const score = document.querySelector(".sq .score > div");
+        const bars = document.querySelector(".sq .bars");
+        const btn = document.querySelector(".sq .actions .btn");
+        return {
+          barHeight: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+          scoreColor: score ? getComputedStyle(score).color : "",
+          barsHeight: bars ? Math.round(bars.getBoundingClientRect().height) : 0,
+          btnHeight: btn ? Math.round(btn.getBoundingClientRect().height) : 0,
+        };
+      });
+      if (Math.abs(appRes.barHeight - refRes.barHeight) > 2) {
+        errs.push(`barHeight diff: app=${appRes.barHeight} ref=${refRes.barHeight}`);
+      }
+      if (Math.abs(appRes.barsHeight - refRes.barsHeight) > 2) {
+        errs.push(`barsHeight diff: app=${appRes.barsHeight} ref=${refRes.barsHeight}`);
+      }
+      if (appRes.scoreColor !== refRes.scoreColor) {
+        errs.push(`scoreColor diff: app=${appRes.scoreColor} ref=${refRes.scoreColor}`);
+      }
+      if (Math.abs(appRes.btnHeight - refRes.btnHeight) > 2) {
+        errs.push(`btnHeight diff: app=${appRes.btnHeight} ref=${refRes.btnHeight}`);
+      }
+
+      const file = path.join(OUT_DIR, `results-${vp.name}-${theme}.png`);
+      await page.screenshot({ path: file });
+      results.push({ state: `results-${vp.name}-${theme}`, file, errs });
+
+      // Test Mistakes filter tap
+      await page.getByRole("button", { name: /Mistakes 1/i }).click();
+      await page.waitForTimeout(100);
+      const rows = await page.locator(".sq .marked li").count();
+      if (rows !== 1) {
+        results[results.length - 1].errs.push(`Mistakes filter expected 1 row, got ${rows}`);
+      }
+    }
+  }
+  return results;
+}
+
 async function runStep2Check(page, baseUrl) {
   const results = [];
   const sqUrl = `file://${path.join(ROOT, "design/squared.html")}`;
@@ -489,6 +595,14 @@ async function main() {
     } else if (STEP === 3) {
       const results = await runStep3Check(page, baseUrl);
       console.log(JSON.stringify({ step: 3, consoleErrors, externalRequests, results }, null, 2));
+      const failed =
+        consoleErrors.length > 0 ||
+        externalRequests.length > 0 ||
+        results.some((r) => r.errs.length > 0);
+      if (failed) process.exitCode = 1;
+    } else if (STEP === 4) {
+      const results = await runStep4Check(page, baseUrl);
+      console.log(JSON.stringify({ step: 4, consoleErrors, externalRequests, results }, null, 2));
       const failed =
         consoleErrors.length > 0 ||
         externalRequests.length > 0 ||
