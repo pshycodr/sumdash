@@ -157,6 +157,17 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Squared Sonner toast overrides (section 6.10) */
+[data-sonner-toaster] [data-sonner-toast] {
+  background: var(--paper, #10162b) !important;
+  color: var(--ink, #dfe6ff) !important;
+  border: 1.5px solid var(--ink, #dfe6ff) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  font-family: "Schibsted Grotesk", system-ui, sans-serif !important;
+  font-size: 15px !important;
+}
+
 @keyframes pop-in {
   0% {
     opacity: 0;
