@@ -13,7 +13,11 @@
     "test": "vitest run",
     "preview": "vite preview",
     "android:sync": "bun run build && bunx cap sync android",
-    "android:apk": "bun run android:sync && cd android && ./gradlew assembleDebug"
+    "android:run": "bun run android:sync && bunx cap run android",
+    "android:open": "bunx cap open android",
+    "android:apk:rel": "bun run android:sync && cd android && sh ./release-apk.sh",
+    "android:apk:dbug": "bun run android:sync && cd android && ./gradlew assembleDebug"
+
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "^8.0.1",
