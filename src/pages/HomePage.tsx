@@ -1,164 +1,162 @@
-import { ChevronRight, Flame, Play, RotateCcw, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight } from "@phosphor-icons/react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { AppShell } from "@/components/AppShell";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { APP_NAME } from "@/constants/app";
+import { Choice } from "@/components/squared/Choice";
+import { showMath } from "@/components/squared/display";
+import { getDecadeNumbers, getLevelExample, SUBJECT_TABS } from "@/components/squared/homeHelpers";
+import { SqOnboardingCover } from "@/components/squared/SqOnboardingCover";
+import { SqRecoveryCover } from "@/components/squared/SqRecoveryCover";
+import { SqShell } from "@/components/squared/SqShell";
+import { SqSheetOptions } from "@/components/squared/SqSheetOptions";
+import { type FactStat, SqTableGrid } from "@/components/squared/SqTableGrid";
+import { Tally } from "@/components/squared/Tally";
 import { abandonSession, db, getActiveSession, getLocalDateString, type SessionRecord } from "@/db";
 import { computeStreaks } from "@/db/stats";
-import { CATEGORIES, type CategoryId, getCategoryMeta } from "@/engine";
-import { cn } from "@/lib/utils";
+import { type CategoryId, getCategoryMeta } from "@/engine";
 import { useActiveSessionStore } from "@/stores/session";
-import { useSettingsStore } from "@/stores/settings";
-
-type TileMeta = {
-  glyph: string;
-  subtitle: string;
-  accentBg: string;
-  accentText: string;
-  accentBorder: string;
-  wide?: boolean;
-};
-
-const TILE_META: Record<CategoryId, TileMeta> = {
-  tables: {
-    glyph: "×",
-    subtitle: "11–99 · Quick drills",
-    accentBg: "bg-amber-500/15",
-    accentText: "text-amber-500 dark:text-amber-400",
-    accentBorder: "border-amber-500/25",
-    wide: true,
-  },
-  mixed: {
-    glyph: "+ −",
-    subtitle: "Up to 99",
-    accentBg: "bg-sky-500/15",
-    accentText: "text-sky-500 dark:text-sky-400",
-    accentBorder: "border-sky-500/25",
-  },
-  big: {
-    glyph: "101+",
-    subtitle: "101–150",
-    accentBg: "bg-violet-500/15",
-    accentText: "text-violet-500 dark:text-violet-400",
-    accentBorder: "border-violet-500/25",
-  },
-  bodmas: {
-    glyph: "( )²",
-    subtitle: "4 stages",
-    accentBg: "bg-rose-500/15",
-    accentText: "text-rose-500 dark:text-rose-400",
-    accentBorder: "border-rose-500/25",
-  },
-  algebra: {
-    glyph: "x²",
-    subtitle: "Simple–Tough",
-    accentBg: "bg-emerald-500/15",
-    accentText: "text-emerald-500 dark:text-emerald-400",
-    accentBorder: "border-emerald-500/25",
-  },
-};
-
-function ProgressRing({ current, goal }: { current: number; goal: number }) {
-  const size = 68;
-  const stroke = 6;
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const pct = Math.min(1, goal > 0 ? current / goal : 0);
-  const offset = circumference * (1 - pct);
-
-  return (
-    <div className="relative flex size-[68px] shrink-0 items-center justify-center">
-      <svg className="size-[68px] -rotate-90" viewBox={`0 0 ${size} ${size}`}>
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={stroke}
-          className="text-muted/60"
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={stroke}
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          className="text-primary transition-all duration-300"
-        />
-      </svg>
-      <div className="absolute flex flex-col items-center leading-none">
-        <span className="text-xs font-bold tabular-nums">{current}</span>
-        <span className="text-[10px] text-muted-foreground tabular-nums">/{goal}</span>
-      </div>
-    </div>
-  );
-}
+import { type SessionConfig, useSettingsStore } from "@/stores/settings";
 
 export function HomePage() {
   const navigate = useNavigate();
-  const hydrated = useSettingsStore((s) => s.hydrated);
+
   const dailyGoal = useSettingsStore((s) => s.dailyGoal);
-  const lastConfig = useSettingsStore((s) => s.lastConfig);
   const onboardingDone = useSettingsStore((s) => s.onboardingDone);
   const setOnboardingDone = useSettingsStore((s) => s.setOnboardingDone);
+  const lastConfig = useSettingsStore((s) => s.lastConfig);
+  const setLastConfig = useSettingsStore((s) => s.setLastConfig);
+  const levelByCategory = useSettingsStore((s) => s.levelByCategory);
+  const setCategoryLevel = useSettingsStore((s) => s.setCategoryLevel);
+  const selectedTables = useSettingsStore((s) => s.selectedTables);
+  const setSelectedTables = useSettingsStore((s) => s.setSelectedTables);
+
   const startNewSession = useActiveSessionStore((s) => s.startNewSession);
 
-  const [streakInfo, setStreakInfo] = useState({
-    currentStreak: 0,
-    todayAnswered: 0,
-    todayQualified: false,
-  });
+  const [category, setCategory] = useState<CategoryId>(lastConfig?.category ?? "tables");
+  const [levelMode, setLevelMode] = useState<"single" | "upTo">(lastConfig?.levelMode ?? "single");
+  const [mode, setMode] = useState<"fixed" | "endless">(lastConfig?.mode ?? "fixed");
+  const [targetCount, setTargetCount] = useState<number>(lastConfig?.targetCount ?? 25);
+  const [timeLimitMs, setTimeLimitMs] = useState<number | null>(lastConfig?.timeLimitMs ?? null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
+
+  const [streak, setStreak] = useState(0);
+  const [todayCount, setTodayCount] = useState(0);
+  const [factStats, setFactStats] = useState<Map<string, FactStat>>(new Map());
   const [interrupted, setInterrupted] = useState<{
     session: SessionRecord;
-    attemptCount: number;
+    answeredCount: number;
   } | null>(null);
-  const [onboardStep, setOnboardStep] = useState(0);
+
+  const currentLevel =
+    levelByCategory[category] ?? (lastConfig?.category === category ? lastConfig.level : 1);
 
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [attempts, activeSess] = await Promise.all([db.attempts.toArray(), getActiveSession()]);
+      const [allAttempts, activeSession] = await Promise.all([
+        db.attempts.toArray(),
+        getActiveSession(),
+      ]);
       if (!active) return;
-      const s = computeStreaks(attempts, dailyGoal, getLocalDateString());
-      setStreakInfo({
-        currentStreak: s.currentStreak,
-        todayAnswered: s.todayAnswered,
-        todayQualified: s.todayQualified,
-      });
-      setInterrupted(activeSess);
+      const streaks = computeStreaks(allAttempts, dailyGoal, getLocalDateString());
+      setStreak(streaks.currentStreak);
+      setTodayCount(streaks.todayAnswered);
+
+      const grouped = new Map<string, { times: number[]; wrong: number }>();
+      for (const a of allAttempts) {
+        if (!a.problemId.startsWith("tables:")) continue;
+        const gen = a.problemId.split(":")[2] ?? "";
+        const key = gen.replace("tables-", "");
+        if (!key.includes("x")) continue;
+        const cur = grouped.get(key) ?? { times: [], wrong: 0 };
+        if (a.result === "correct") cur.times.push(a.timeMs);
+        else if (a.result === "wrong" || a.result === "timeout") cur.wrong += 1;
+        grouped.set(key, cur);
+      }
+      const nextMap = new Map<string, FactStat>();
+      for (const [key, g] of grouped) {
+        const sorted = [...g.times].sort((x, y) => x - y);
+        const med = sorted.length > 0 ? sorted[Math.floor(sorted.length / 2)]! : null;
+        const total = g.times.length + g.wrong;
+        const levelVal: FactStat["level"] =
+          total === 0
+            ? "none"
+            : med === null || med > 4500
+              ? "1"
+              : med > 2800
+                ? "2"
+                : med > 1600
+                  ? "3"
+                  : "4";
+        nextMap.set(key, { level: levelVal, medianMs: med });
+      }
+      setFactStats(nextMap);
+
+      if (activeSession) {
+        setInterrupted({
+          session: activeSession.session,
+          answeredCount: activeSession.attemptCount,
+        });
+      } else {
+        setInterrupted(null);
+      }
     })();
     return () => {
       active = false;
     };
   }, [dailyGoal]);
 
-  const handlePlayAgain = async () => {
-    if (!lastConfig) return;
-    const id = await startNewSession(lastConfig);
+  const meta = getCategoryMeta(category);
+  const decadeCols = getDecadeNumbers(currentLevel);
+  const activeTablesInDecade = selectedTables.filter((n) => decadeCols.includes(n));
+
+  const handleToggleTable = (n: number) => {
+    const next = selectedTables.includes(n)
+      ? selectedTables.filter((x) => x !== n)
+      : [...selectedTables, n].sort((a, b) => a - b);
+    setSelectedTables(next);
+  };
+
+  const handleToggleAllInDecade = () => {
+    const allIn = decadeCols.every((n) => selectedTables.includes(n));
+    if (allIn) {
+      setSelectedTables(selectedTables.filter((n) => !decadeCols.includes(n)));
+    } else {
+      const merged = Array.from(new Set([...selectedTables, ...decadeCols])).sort((a, b) => a - b);
+      setSelectedTables(merged);
+    }
+  };
+
+  const handleStart = async () => {
+    if (starting) return;
+    setStarting(true);
+    const config: SessionConfig = {
+      category,
+      level: currentLevel,
+      levelMode: category === "tables" ? "single" : levelMode,
+      mode,
+      targetCount,
+      timeLimitMs,
+      tables: category === "tables" && selectedTables.length > 0 ? selectedTables : undefined,
+    };
+    setLastConfig(config);
+    const id = await startNewSession(config);
     navigate(`/play/${id}`);
   };
 
-  const handleViewPartial = async () => {
+  const handleResumeInterrupted = async () => {
     if (!interrupted) return;
-    await abandonSession(interrupted.session.id);
-    const id = interrupted.session.id;
-    setInterrupted(null);
-    navigate(`/report/${id}`);
+    const s = interrupted.session;
+    const id = await startNewSession({
+      category: s.category,
+      level: Math.max(...s.levels, 1),
+      levelMode: s.levels.length > 1 ? "upTo" : "single",
+      mode: s.mode,
+      targetCount: s.targetCount ?? 25,
+      timeLimitMs: s.timeLimitMs,
+    });
+    await abandonSession(s.id);
+    navigate(`/play/${id}`);
   };
 
   const handleDiscardInterrupted = async () => {
@@ -167,209 +165,127 @@ export function HomePage() {
     setInterrupted(null);
   };
 
-  const lastMeta = lastConfig ? getCategoryMeta(lastConfig.category) : null;
-  const remainingToday = Math.max(0, dailyGoal - streakInfo.todayAnswered);
+  const goalProgress = Math.min(1, todayCount / Math.max(1, dailyGoal));
+  const tablesSummary =
+    activeTablesInDecade.length > 0
+      ? `${activeTablesInDecade.length} table${activeTablesInDecade.length === 1 ? "" : "s"}`
+      : (meta.levels[currentLevel - 1]?.label ?? "11–19");
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-4">
-        <header className="flex items-center justify-between pt-1">
-          <div className="flex items-center gap-2">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-black text-primary-foreground">
-              Σ
-            </div>
-            <h1 className="text-xl font-bold tracking-tight">{APP_NAME}</h1>
+    <SqShell>
+      <header className="top">
+        <div>
+          <h1 className="word">Sumdash</h1>
+          <div className="today" style={{ "--p": goalProgress } as CSSProperties}>
+            <span>
+              <b className="hand">{todayCount}</b> of {dailyGoal}
+            </span>{" "}
+            today
           </div>
-          <Badge
-            variant={streakInfo.todayQualified ? "default" : "secondary"}
-            className="gap-1 px-2.5 py-1 text-xs font-semibold"
+        </div>
+        <div className="streak" aria-label={`${streak} day streak`}>
+          <Tally n={streak} />
+          <span>
+            <b className="hand">{streak}</b> day streak
+          </span>
+        </div>
+      </header>
+
+      <nav className="subjects" role="tablist" aria-label="Subjects">
+        {SUBJECT_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={category === tab.id}
+            onClick={() => setCategory(tab.id)}
           >
-            {streakInfo.todayQualified && <Sparkles className="size-3" aria-hidden="true" />}
-            {streakInfo.todayQualified ? "Goal met" : `${remainingToday} left today`}
-          </Badge>
-        </header>
+            {tab.label}
+          </button>
+        ))}
+      </nav>
 
-        {/* Hero Streak + Quick Resume */}
-        <section className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-card via-card to-primary/10 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3.5">
-              <div className="flex size-13 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-500 dark:text-amber-400">
-                <Flame className="size-7" aria-hidden="true" />
+      <div key={category} className="body">
+        {category === "tables" ? (
+          <SqTableGrid
+            decade={currentLevel}
+            selectedTables={selectedTables}
+            factStats={factStats}
+            onSelectDecade={(lvl) => setCategoryLevel("tables", lvl)}
+            onToggleTable={handleToggleTable}
+            onToggleAllInDecade={handleToggleAllInDecade}
+          />
+        ) : (
+          <div className="levels">
+            <p>{meta.description}</p>
+            {meta.levels.map((lvl) => (
+              <button
+                key={lvl.level}
+                type="button"
+                aria-pressed={currentLevel === lvl.level}
+                onClick={() => setCategoryLevel(category, lvl.level)}
+              >
+                <strong>{lvl.label}</strong>
+                <span className="hand">{showMath(getLevelExample(category, lvl.level))}</span>
+              </button>
+            ))}
+
+            {currentLevel > 1 && (
+              <div className="upto">
+                <Choice
+                  name="level-mode"
+                  items={["single", "upTo"] as const}
+                  value={levelMode}
+                  onPick={setLevelMode}
+                  label={(v) => (v === "single" ? "This level only" : "Up to this level")}
+                />
               </div>
-              <div className="flex flex-col">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-3xl font-extrabold leading-none tracking-tight tabular-nums">
-                    {streakInfo.currentStreak}
-                  </span>
-                  <span className="text-sm font-semibold text-muted-foreground">day streak</span>
-                </div>
-                <span className="mt-1 text-xs text-muted-foreground">
-                  {streakInfo.todayQualified
-                    ? "Daily target locked in!"
-                    : streakInfo.todayAnswered > 0
-                      ? "Keep going — almost there"
-                      : "Start a quick round to build momentum"}
-                </span>
-              </div>
-            </div>
-            <ProgressRing current={streakInfo.todayAnswered} goal={dailyGoal} />
+            )}
           </div>
-
-          {lastConfig && lastMeta && (
-            <button
-              type="button"
-              onClick={() => void handlePlayAgain()}
-              className="mt-4 flex min-h-13 w-full items-center justify-between rounded-xl bg-primary px-4 py-2.5 text-primary-foreground transition-transform duration-100 active:scale-[0.98]"
-            >
-              <div className="flex items-center gap-2.5 text-left">
-                <RotateCcw className="size-4 shrink-0" aria-hidden="true" />
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold leading-tight">Play again</span>
-                  <span className="text-[11px] opacity-85">
-                    {lastMeta.name} ·{" "}
-                    {lastMeta.levels[lastConfig.level - 1]?.label ?? `Level ${lastConfig.level}`} ·{" "}
-                    {lastConfig.mode === "endless" ? "Endless" : `${lastConfig.targetCount} Qs`}
-                  </span>
-                </div>
-              </div>
-              <Play className="size-4 shrink-0 fill-current" aria-hidden="true" />
-            </button>
-          )}
-        </section>
-
-        {/* Bento Category Grid */}
-        <section className="flex flex-col gap-2.5">
-          <div className="flex items-center justify-between px-0.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Choose Mode
-            </h2>
-            <span className="text-xs text-muted-foreground">5 tracks</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            {CATEGORIES.map((cat, idx) => {
-              const tile = TILE_META[cat.id];
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  style={{ animationDelay: `${idx * 35}ms` }}
-                  onClick={() => navigate(`/setup/${cat.id}`)}
-                  className={cn(
-                    "animate-stagger-in group flex flex-col justify-between rounded-2xl border bg-card p-3.5 text-left transition-all duration-150 active:scale-[0.97] active:bg-accent/50",
-                    tile.accentBorder,
-                    tile.wide ? "col-span-2 min-h-24" : "min-h-32",
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={cn(
-                        "inline-flex h-10 min-w-10 items-center justify-center rounded-xl px-2.5 text-base font-extrabold tracking-tight tabular-nums",
-                        tile.accentBg,
-                        tile.accentText,
-                      )}
-                    >
-                      {tile.glyph}
-                    </span>
-                    <ChevronRight
-                      className="size-4 text-muted-foreground/70 transition-transform duration-150 group-active:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </div>
-
-                  <div className="mt-3 flex items-end justify-between gap-2">
-                    <div className="flex flex-col">
-                      <span className="text-base font-bold leading-tight">{cat.name}</span>
-                      <span className="mt-0.5 text-xs text-muted-foreground">{tile.subtitle}</span>
-                    </div>
-                    {tile.wide && (
-                      <Badge variant="secondary" className="text-[11px] tabular-nums">
-                        {cat.levels.length} levels
-                      </Badge>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        )}
       </div>
 
-      {/* Crash recovery dialog */}
-      <Dialog open={interrupted !== null} onOpenChange={() => {}}>
-        <DialogContent className="max-w-[360px]">
-          <DialogHeader>
-            <DialogTitle>Unfinished session</DialogTitle>
-            <DialogDescription>
-              A previous session was interrupted after {interrupted?.attemptCount ?? 0}{" "}
-              {interrupted?.attemptCount === 1 ? "question" : "questions"}.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex-row gap-2 sm:justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-12 flex-1"
-              onClick={() => void handleDiscardInterrupted()}
-            >
-              Discard
-            </Button>
-            <Button
-              type="button"
-              className="min-h-12 flex-1"
-              onClick={() => void handleViewPartial()}
-            >
-              View report
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <div className="start">
+        <button type="button" className="plan" onClick={() => setDrawerOpen(true)}>
+          <span>
+            <b className="hand">{mode === "fixed" ? `${targetCount} sums` : "Endless"}</b> ·{" "}
+            {timeLimitMs ? `${timeLimitMs / 1000}s each` : "No timer"}
+            {category === "tables" ? ` · ${tablesSummary}` : ""}
+          </span>
+          <em>This sheet</em>
+        </button>
 
-      {/* First-launch 2-screen onboarding */}
-      <Dialog
-        open={hydrated && !onboardingDone}
-        onOpenChange={(open) => {
-          if (!open) setOnboardingDone(true);
-        }}
-      >
-        <DialogContent className="max-w-[360px]">
-          {onboardStep === 0 ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>Welcome to {APP_NAME}</DialogTitle>
-                <DialogDescription>
-                  Fast, offline math practice. Pick a category, use the built-in keypad, and get
-                  instant feedback on every answer.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button type="button" className="min-h-12 w-full" onClick={() => setOnboardStep(1)}>
-                  Next
-                </Button>
-              </DialogFooter>
-            </>
-          ) : (
-            <>
-              <DialogHeader>
-                <DialogTitle>100% Private &amp; Offline</DialogTitle>
-                <DialogDescription>
-                  Your practice history, streaks, and settings stay on your device. Use Settings
-                  anytime to export a JSON backup.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  className="min-h-12 w-full"
-                  onClick={() => setOnboardingDone(true)}
-                >
-                  Get started
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-    </AppShell>
+        <button
+          type="button"
+          className="btn"
+          disabled={starting}
+          onClick={() => void handleStart()}
+        >
+          <span>{starting ? "Opening sheet…" : "Start sheet"}</span>
+          <ArrowRight size={20} weight="bold" />
+        </button>
+      </div>
+
+      <SqSheetOptions
+        open={drawerOpen}
+        mode={mode}
+        targetCount={targetCount}
+        timeLimitMs={timeLimitMs}
+        onClose={() => setDrawerOpen(false)}
+        onChangeMode={setMode}
+        onChangeCount={setTargetCount}
+        onChangeTimeLimit={setTimeLimitMs}
+      />
+
+      <SqOnboardingCover open={!onboardingDone} onDone={() => setOnboardingDone(true)} />
+
+      <SqRecoveryCover
+        open={onboardingDone && interrupted !== null}
+        subjectName={interrupted ? getCategoryMeta(interrupted.session.category).name : ""}
+        answeredCount={interrupted?.answeredCount ?? 0}
+        onResume={() => void handleResumeInterrupted()}
+        onDiscard={() => void handleDiscardInterrupted()}
+      />
+    </SqShell>
   );
 }

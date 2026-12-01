@@ -66,7 +66,17 @@ export const useActiveSessionStore = create<ActiveSessionState>((set, get) => ({
 
     const sessionId = crypto.randomUUID();
     const accuracyMap = await getProblemAccuracyMap();
-    const rawBank = buildBankForLevels(config.category, levels);
+    const rawBankFull = buildBankForLevels(config.category, levels);
+    let rawBank = rawBankFull;
+    if (config.category === "tables" && config.tables && config.tables.length > 0) {
+      const allowed = new Set(config.tables);
+      const filtered = rawBankFull.filter((p) => {
+        const genPart = p.id.split(":")[2] ?? "";
+        const firstFactor = Number(genPart.replace("tables-", "").split("x")[0]);
+        return allowed.has(firstFactor);
+      });
+      if (filtered.length > 0) rawBank = filtered;
+    }
     const rng = mulberry32(Date.now() & 0xffffffff);
     const ordered = reshuffleByAccuracy(rawBank, accuracyMap, rng);
 

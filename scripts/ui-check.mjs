@@ -243,11 +243,8 @@ async function runStep3Check(page, baseUrl) {
       await page.reload({ waitUntil: "networkidle" });
       await dismissRecoveryIfOpen(page);
 
-      await page
-        .getByRole("button", { name: /Tables/i })
-        .last()
-        .click();
-      await page.getByRole("button", { name: /Start Practice/i }).click();
+      await page.getByRole("tab", { name: "Tables" }).click();
+      await page.getByRole("button", { name: /Start sheet/i }).click();
       await page.waitForSelector(".sq .play");
       await page.waitForTimeout(250);
 
@@ -319,25 +316,13 @@ async function runStep3Check(page, baseUrl) {
         const seen = new Set();
         await page.goto(baseUrl);
         await dismissRecoveryIfOpen(page);
-        await page
-          .getByRole("button", { name: /Algebra/i })
-          .last()
-          .waitFor();
-        await page
-          .getByRole("button", { name: /Algebra/i })
-          .last()
-          .click();
-        await page.getByRole("button", { name: /Start Practice/i }).waitFor();
-        await page.getByText(/Tough/i).first().click();
-        await page
-          .getByText(/Up to this level/i)
-          .first()
-          .click();
-        await page
-          .getByText(/Endless/i)
-          .first()
-          .click();
-        await page.getByRole("button", { name: /Start Practice/i }).click();
+        await page.getByRole("tab", { name: "Algebra" }).click();
+        await page.getByRole("button", { name: /Tough/i }).click();
+        await page.getByRole("button", { name: /Up to this level/i }).click();
+        await page.getByRole("button", { name: /This sheet/i }).click();
+        await page.getByRole("button", { name: "Endless" }).click();
+        await page.getByRole("button", { name: "Done" }).click();
+        await page.getByRole("button", { name: /Start sheet/i }).click();
         await page.waitForSelector(".sq .play");
 
         for (let step = 0; step < 80 && seen.size < 5; step++) {
@@ -403,11 +388,8 @@ async function runStep4Check(page, baseUrl) {
       await dismissRecoveryIfOpen(page);
 
       // Start Tables and create 1 right, 1 wrong, 1 skipped
-      await page
-        .getByRole("button", { name: /Tables/i })
-        .last()
-        .click();
-      await page.getByRole("button", { name: /Start Practice/i }).click();
+      await page.getByRole("tab", { name: "Tables" }).click();
+      await page.getByRole("button", { name: /Start sheet/i }).click();
       await page.waitForSelector(".sq .play");
 
       const qText = (await page.locator(".sq .question").textContent()) ?? "";
@@ -469,6 +451,113 @@ async function runStep4Check(page, baseUrl) {
       const rows = await page.locator(".sq .marked li").count();
       if (rows !== 1) {
         results[results.length - 1].errs.push(`Mistakes filter expected 1 row, got ${rows}`);
+      }
+    }
+  }
+  return results;
+}
+
+async function runStep5Check(page, baseUrl) {
+  const results = [];
+  const sqUrl = `file://${path.join(ROOT, "design/squared.html")}`;
+
+  for (const vp of VIEWPORTS) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    for (const theme of ["light", "dark"]) {
+      await page.goto(`${sqUrl}?state=home${theme === "dark" ? "&theme=dark" : ""}`, {
+        waitUntil: "load",
+      });
+      await page.waitForTimeout(150);
+      const refHome = await page.evaluate(() => {
+        const top = document.querySelector(".sq .top");
+        const subs = document.querySelector(".sq .subjects");
+        const start = document.querySelector(".sq .start");
+        const facts = document.querySelector(".sq .facts");
+        return {
+          topHeight: top ? Math.round(top.getBoundingClientRect().height) : 0,
+          subsHeight: subs ? Math.round(subs.getBoundingClientRect().height) : 0,
+          startHeight: start ? Math.round(start.getBoundingClientRect().height) : 0,
+          factsRowCount: facts ? facts.querySelectorAll(".facts__rows b").length : 0,
+        };
+      });
+
+      // Empty profile -> welcome cover
+      if (vp.name === "412x915" && theme === "light") {
+        await page.goto(baseUrl);
+        await page.evaluate(() => localStorage.clear());
+        await page.reload({ waitUntil: "networkidle" });
+        await page.waitForSelector(".sq .cover[data-on]");
+        const errs = await checkInvariants(page, { checkSquaredFonts: true });
+        const file = path.join(OUT_DIR, `welcome-${vp.name}-${theme}.png`);
+        await page.screenshot({ path: file });
+        results.push({ state: `welcome-${vp.name}-${theme}`, file, errs });
+        await page.getByRole("button", { name: "Next" }).click();
+        await page.getByRole("button", { name: "Get started" }).click();
+      }
+
+      await page.goto(baseUrl);
+      await seedFixtureData(page);
+      await page.evaluate((t) => {
+        localStorage.setItem("CapacitorStorage.sumdash.theme", t);
+      }, theme);
+      await page.reload({ waitUntil: "networkidle" });
+      await dismissRecoveryIfOpen(page);
+      await page.waitForTimeout(450);
+
+      // 1. Home (Tables 2..10)
+      {
+        const errs = await checkInvariants(page, { checkSquaredFonts: true });
+        const appHome = await page.evaluate(() => {
+          const top = document.querySelector(".sq .top");
+          const subs = document.querySelector(".sq .subjects");
+          const start = document.querySelector(".sq .start");
+          const facts = document.querySelector(".sq .facts");
+          return {
+            topHeight: top ? Math.round(top.getBoundingClientRect().height) : 0,
+            subsHeight: subs ? Math.round(subs.getBoundingClientRect().height) : 0,
+            startHeight: start ? Math.round(start.getBoundingClientRect().height) : 0,
+            factsRowCount: facts ? facts.querySelectorAll(".facts__rows b").length : 0,
+          };
+        });
+        if (Math.abs(appHome.subsHeight - refHome.subsHeight) > 2) {
+          errs.push(`subsHeight diff: app=${appHome.subsHeight} ref=${refHome.subsHeight}`);
+        }
+        if (Math.abs(appHome.startHeight - refHome.startHeight) > 2) {
+          errs.push(`startHeight diff: app=${appHome.startHeight} ref=${refHome.startHeight}`);
+        }
+        if (appHome.factsRowCount !== refHome.factsRowCount) {
+          errs.push(
+            `factsRowCount diff: app=${appHome.factsRowCount} ref=${refHome.factsRowCount}`,
+          );
+        }
+        const file = path.join(OUT_DIR, `home-${vp.name}-${theme}.png`);
+        await page.screenshot({ path: file });
+        results.push({ state: `home-${vp.name}-${theme}`, file, errs });
+      }
+
+      // 2. Options drawer ("This sheet")
+      await page.getByRole("button", { name: /This sheet/i }).click();
+      await page.waitForTimeout(450);
+      {
+        const errs = await checkInvariants(page, { checkSquaredFonts: true });
+        const file = path.join(OUT_DIR, `options-${vp.name}-${theme}.png`);
+        await page.screenshot({ path: file });
+        results.push({ state: `options-${vp.name}-${theme}`, file, errs });
+      }
+      await page.getByRole("button", { name: "Done" }).click();
+      await page.waitForTimeout(350);
+
+      // 3. Mixed & BODMAS on 412x915
+      if (vp.name === "412x915") {
+        for (const tabName of ["Mixed", "BODMAS"]) {
+          await page.getByRole("tab", { name: tabName }).click();
+          await page.waitForTimeout(350);
+          const errs = await checkInvariants(page, { checkSquaredFonts: true });
+          const file = path.join(OUT_DIR, `home-${tabName.toLowerCase()}-${vp.name}-${theme}.png`);
+          await page.screenshot({ path: file });
+          results.push({ state: `home-${tabName.toLowerCase()}-${vp.name}-${theme}`, file, errs });
+        }
+        await page.getByRole("tab", { name: "Tables" }).click();
       }
     }
   }
@@ -603,6 +692,14 @@ async function main() {
     } else if (STEP === 4) {
       const results = await runStep4Check(page, baseUrl);
       console.log(JSON.stringify({ step: 4, consoleErrors, externalRequests, results }, null, 2));
+      const failed =
+        consoleErrors.length > 0 ||
+        externalRequests.length > 0 ||
+        results.some((r) => r.errs.length > 0);
+      if (failed) process.exitCode = 1;
+    } else if (STEP === 5) {
+      const results = await runStep5Check(page, baseUrl);
+      console.log(JSON.stringify({ step: 5, consoleErrors, externalRequests, results }, null, 2));
       const failed =
         consoleErrors.length > 0 ||
         externalRequests.length > 0 ||
