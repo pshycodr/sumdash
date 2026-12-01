@@ -17,7 +17,6 @@
     "android:open": "bunx cap open android",
     "android:apk:rel": "bun run android:sync && cd android && sh ./release-apk.sh",
     "android:apk:dbug": "bun run android:sync && cd android && ./gradlew assembleDebug"
-
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "^8.0.1",
@@ -31,6 +30,7 @@
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
     "@fontsource-variable/geist": "^5.3.0",
+    "@phosphor-icons/react": "^2.1.10",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "dexie": "^4.4.7",
@@ -62,6 +62,7 @@
     "jsdom": "^31.0.1",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.94.0",
+    "playwright": "^1.65.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",

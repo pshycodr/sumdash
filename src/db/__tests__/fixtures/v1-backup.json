@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "exportedAt": 1764480000000,
+  "sessions": [
+    {
+      "id": "v1-sess-tables",
+      "startedAt": 1764479000000,
+      "endedAt": 1764479035000,
+      "category": "tables",
+      "levels": [1],
+      "mode": "fixed",
+      "targetCount": 3,
+      "timeLimitMs": null,
+      "status": "completed"
+    },
+    {
+      "id": "v1-sess-algebra",
+      "startedAt": 1764479500000,
+      "endedAt": 1764479560000,
+      "category": "algebra",
+      "levels": [1, 2],
+      "mode": "fixed",
+      "targetCount": 2,
+      "timeLimitMs": 30000,
+      "status": "completed"
+    }
+  ],
+  "attempts": [
+    {
+      "id": "v1-att-1",
+      "sessionId": "v1-sess-tables",
+      "problemId": "tables:1:tables-17x8:0",
+      "problemType": "tables",
+      "prompt": "17 × 8",
+      "expectedDisplay": "136",
+      "userInput": "136",
+      "result": "correct",
+      "timeMs": 3200,
+      "answeredAt": 1764479005000,
+      "localDate": "2026-11-30"
+    },
+    {
+      "id": "v1-att-2",
+      "sessionId": "v1-sess-tables",
+      "problemId": "tables:1:tables-14x6:0",
+      "problemType": "tables",
+      "prompt": "14 × 6",
+      "expectedDisplay": "84",
+      "userInput": "74",
+      "result": "wrong",
+      "timeMs": 4500,
+      "answeredAt": 1764479012000,
+      "localDate": "2026-11-30"
+    },
+    {
+      "id": "v1-att-3",
+      "sessionId": "v1-sess-tables",
+      "problemId": "tables:1:tables-13x9:0",
+      "problemType": "tables",
+      "prompt": "13 × 9",
+      "expectedDisplay": "117",
+      "userInput": "",
+      "result": "skipped",
+      "timeMs": 1800,
+      "answeredAt": 1764479018000,
+      "localDate": "2026-11-30"
+    },
+    {
+      "id": "v1-att-4",
+      "sessionId": "v1-sess-algebra",
+      "problemId": "algebra:2:m8:1",
+      "problemType": "simultaneous",
+      "prompt": "Solve: x + y = 9 and x − y = 1",
+      "expectedDisplay": "x = 5, y = 4",
+      "userInput": "x = 5, y = 4",
+      "result": "correct",
+      "timeMs": 6100,
+      "answeredAt": 1764479510000,
+      "localDate": "2026-11-30"
+    },
+    {
+      "id": "v1-att-5",
+      "sessionId": "v1-sess-algebra",
+      "problemId": "algebra:1:s10:1",
+      "problemType": "expand",
+      "prompt": "Expand: 5(x + 2)",
+      "expectedDisplay": "5*x + 10",
+      "userInput": "5x + 10",
+      "result": "correct",
+      "timeMs": 4800,
+      "answeredAt": 1764479520000,
+      "localDate": "2026-11-30"
+    }
+  ]
+}

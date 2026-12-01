@@ -1,66 +1,41 @@
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Flame,
-  Pause,
-  Play,
-  SkipForward,
-  Sparkles,
-  Square,
-  XCircle,
-} from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, Pause, Play, X } from "@phosphor-icons/react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { AppShell } from "@/components/AppShell";
-import { MathKeypad } from "@/components/MathKeypad";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { showMath } from "@/components/squared/display";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  CHEER_MESSAGES,
+  correctLenAttr,
+  formatPlayTime,
+  getExtraRows,
+  type PlayFeedback,
+  promptLenAttr,
+} from "@/components/squared/playHelpers";
+import { SqAnswerField } from "@/components/squared/SqAnswerField";
+import { SqKeypad } from "@/components/squared/SqKeypad";
+import { SqMissingSession } from "@/components/squared/SqMissingSession";
+import { SqPairFields } from "@/components/squared/SqPairFields";
+import { SqPauseCover } from "@/components/squared/SqPauseCover";
+import { SqShell } from "@/components/squared/SqShell";
+import { PenRing } from "@/components/squared/PenRing";
+import { Tick } from "@/components/squared/Tick";
 import { completeSession, getLocalDateString, saveAttempt } from "@/db";
-import { checkDetailed, formatAnswer, type Problem, type ProblemInput } from "@/engine";
-import { cn } from "@/lib/utils";
+import {
+  checkDetailed,
+  formatAnswer,
+  getCategoryMeta,
+  type Problem,
+  type ProblemInput,
+} from "@/engine";
+import { getWorkedSteps } from "@/engine/steps";
+import { useAndroidBack } from "@/platform/backHandler";
 import { triggerHaptic } from "@/platform/haptics";
 import { keepScreenAwake } from "@/platform/keepAwake";
 import { useActiveSessionStore } from "@/stores/session";
 import { useSettingsStore } from "@/stores/settings";
 
-function formatMs(ms: number): string {
-  const totalSec = Math.floor(ms / 1000);
-  const min = Math.floor(totalSec / 60);
-  const sec = totalSec % 60;
-  const tenths = Math.floor((ms % 1000) / 100);
-  if (min > 0) {
-    return `${min}:${String(sec).padStart(2, "0")}.${tenths}`;
-  }
-  return `${sec}.${tenths}s`;
-}
-
-const CHEER_MESSAGES = [
-  "Spot on!",
-  "Nailed it!",
-  "Sharp!",
-  "Boom!",
-  "Clean!",
-  "Nice!",
-  "On fire!",
-] as const;
-
-type FeedbackState = null | {
-  kind: "correct" | "wrong" | "timeout";
-  reason?: string;
-  cheer?: string;
-  expectedDisplay: string;
-};
+type MarkKind = "correct" | "wrong" | "timeout" | "skipped";
 
 export function PlayPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -72,18 +47,19 @@ export function PlayPage() {
 
   const haptics = useSettingsStore((s) => s.haptics);
   const autoAdvance = useSettingsStore((s) => s.autoAdvance);
+  const instantCheck = useSettingsStore((s) => s.instantCheck);
 
   const [index, setIndex] = useState(0);
   const [fieldA, setFieldA] = useState("");
   const [fieldB, setFieldB] = useState("");
   const [activeField, setActiveField] = useState<"a" | "b">("a");
   const [unreadableMsg, setUnreadableMsg] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<FeedbackState>(null);
+  const [feedback, setFeedback] = useState<PlayFeedback>(null);
+  const [marks, setMarks] = useState<Record<number, MarkKind>>({});
   const [combo, setCombo] = useState(0);
   const [paused, setPaused] = useState(false);
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
 
-  // Performance-now timers excluding paused time
   const sessionActiveMsRef = useRef(0);
   const questionActiveMsRef = useRef(0);
   const lastTickRef = useRef<number>(0);
@@ -141,10 +117,10 @@ export function PlayPage() {
     });
     void triggerHaptic("wrong", haptics);
     setCombo(0);
+    setMarks((prev) => ({ ...prev, [index]: "timeout" }));
     setFeedback({ kind: "timeout", expectedDisplay });
-  }, [currentProblem, feedback, haptics, sessionId]);
+  }, [currentProblem, feedback, haptics, index, sessionId]);
 
-  // Keep awake
   useEffect(() => {
     void keepScreenAwake(true);
     return () => {
@@ -152,7 +128,6 @@ export function PlayPage() {
     };
   }, []);
 
-  // Auto-pause on background & hardware back button
   useEffect(() => {
     const onVisibility = () => {
       if (document.hidden) setPaused(true);
@@ -160,29 +135,37 @@ export function PlayPage() {
     document.addEventListener("visibilitychange", onVisibility);
 
     let removeState: (() => void) | undefined;
-    let removeBack: (() => void) | undefined;
     if (Capacitor.isNativePlatform()) {
       void CapApp.addListener("appStateChange", ({ isActive }) => {
         if (!isActive) setPaused(true);
       }).then((h) => {
         removeState = () => void h.remove();
       });
-      void CapApp.addListener("backButton", () => {
-        setPaused(true);
-        setConfirmEndOpen(true);
-      }).then((h) => {
-        removeBack = () => void h.remove();
-      });
     }
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       removeState?.();
-      removeBack?.();
     };
   }, []);
 
-  // Stopwatch loop
+  useAndroidBack(
+    useCallback(() => {
+      if (confirmEndOpen) {
+        setConfirmEndOpen(false);
+        setPaused(false);
+        return true;
+      }
+      if (paused) {
+        setPaused(false);
+        return true;
+      }
+      setPaused(true);
+      setConfirmEndOpen(true);
+      return true;
+    }, [confirmEndOpen, paused]),
+  );
+
   useEffect(() => {
     if (paused || feedback !== null) return;
     lastTickRef.current = performance.now();
@@ -202,7 +185,6 @@ export function PlayPage() {
     return () => window.clearInterval(id);
   }, [feedback, handleTimeout, paused, session?.timeLimitMs]);
 
-  // Auto-advance on correct
   useEffect(() => {
     if (feedback?.kind !== "correct" || !autoAdvance) return;
     const timer = window.setTimeout(() => {
@@ -213,16 +195,51 @@ export function PlayPage() {
 
   if (!session || !currentProblem) {
     return (
-      <AppShell hideNav>
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-          <p className="text-sm text-muted-foreground">Session not found in memory.</p>
-          <Button type="button" onClick={() => navigate("/")}>
-            Back to Home
-          </Button>
-        </div>
-      </AppShell>
+      <SqShell hideNav enter>
+        <SqMissingSession onBack={() => navigate("/")} />
+      </SqShell>
     );
   }
+
+  const commitOutcome = async (
+    outcome: "correct" | "wrong",
+    userInput: string,
+    reason?: string,
+  ) => {
+    if (!sessionId) return;
+    const timeMs = Math.round(questionActiveMsRef.current);
+    const expectedDisplay = formatAnswer(currentProblem.answer);
+    await saveAttempt({
+      id: crypto.randomUUID(),
+      sessionId,
+      problemId: currentProblem.id,
+      problemType: currentProblem.problemType,
+      prompt: currentProblem.prompt,
+      expectedDisplay,
+      userInput,
+      result: outcome,
+      timeMs,
+      answeredAt: Date.now(),
+      localDate: getLocalDateString(),
+    });
+
+    void triggerHaptic(outcome, haptics);
+    const nextCombo = outcome === "correct" ? combo + 1 : 0;
+    setCombo(nextCombo);
+    setMarks((prev) => ({ ...prev, [index]: outcome }));
+    const cheer =
+      outcome === "correct"
+        ? nextCombo >= 5
+          ? `${nextCombo}× Streak!`
+          : CHEER_MESSAGES[index % CHEER_MESSAGES.length]
+        : undefined;
+    setFeedback({
+      kind: outcome,
+      reason,
+      cheer,
+      expectedDisplay,
+    });
+  };
 
   const handleKey = (key: string) => {
     if (feedback !== null || paused) return;
@@ -230,8 +247,16 @@ export function PlayPage() {
     void triggerHaptic("tap", haptics);
     if (isTwoField && activeField === "b") {
       setFieldB((prev) => prev + key);
-    } else {
-      setFieldA((prev) => prev + key);
+      return;
+    }
+    const nextVal = fieldA + key;
+    setFieldA(nextVal);
+
+    if (instantCheck && currentProblem.answer.kind === "number") {
+      const checkRes = checkDetailed(currentProblem, { kind: "text", value: nextVal });
+      if (checkRes.outcome === "correct") {
+        void commitOutcome("correct", nextVal);
+      }
     }
   };
 
@@ -247,54 +272,30 @@ export function PlayPage() {
   };
 
   const handleSubmit = async () => {
-    if (feedback !== null || paused || !sessionId) return;
+    if (paused || !sessionId) return;
+    if (feedback !== null) {
+      await advanceQuestion();
+      return;
+    }
+
     const input: ProblemInput = isTwoField
       ? { kind: "pair", first: fieldA, second: fieldB }
       : { kind: "text", value: fieldA };
 
     const result = checkDetailed(currentProblem, input);
     if (result.outcome === "unreadable") {
-      setUnreadableMsg("Could not read that");
+      setUnreadableMsg("Could not read that. Check your answer.");
       return;
     }
 
-    const timeMs = Math.round(questionActiveMsRef.current);
-    const expectedDisplay = formatAnswer(currentProblem.answer);
     const userInput = isTwoField
       ? currentProblem.answer.kind === "pair"
         ? `x = ${fieldA}, y = ${fieldB}`
         : `p = ${fieldA}, q = ${fieldB}`
       : fieldA;
 
-    await saveAttempt({
-      id: crypto.randomUUID(),
-      sessionId,
-      problemId: currentProblem.id,
-      problemType: currentProblem.problemType,
-      prompt: currentProblem.prompt,
-      expectedDisplay,
-      userInput,
-      result: result.outcome,
-      timeMs,
-      answeredAt: Date.now(),
-      localDate: getLocalDateString(),
-    });
-
-    void triggerHaptic(result.outcome, haptics);
-    const nextCombo = result.outcome === "correct" ? combo + 1 : 0;
-    setCombo(nextCombo);
-    const cheer =
-      result.outcome === "correct"
-        ? nextCombo >= 5
-          ? `${nextCombo}× Streak!`
-          : CHEER_MESSAGES[index % CHEER_MESSAGES.length]
-        : undefined;
-    setFeedback({
-      kind: result.outcome,
-      reason: result.reason,
-      cheer,
-      expectedDisplay,
-    });
+    const outcome: "correct" | "wrong" = result.outcome;
+    await commitOutcome(outcome, userInput, result.reason);
   };
 
   const handleSkip = async () => {
@@ -313,283 +314,206 @@ export function PlayPage() {
       localDate: getLocalDateString(),
     });
     setCombo(0);
+    setMarks((prev) => ({ ...prev, [index]: "skipped" }));
     await advanceQuestion();
   };
 
   const remainingMs = session.timeLimitMs
     ? Math.max(0, session.timeLimitMs - questionElapsedMs)
     : null;
+  const remainingRatio =
+    remainingMs !== null && session.timeLimitMs ? remainingMs / session.timeLimitMs : null;
+  const isLow = remainingMs !== null && remainingMs <= 3000;
+
+  const extraRows = getExtraRows(currentProblem.answer.kind);
+  const promptText = showMath(currentProblem.prompt);
+  const expectedText = feedback ? showMath(feedback.expectedDisplay) : "";
+  const categoryLabel = getCategoryMeta(currentProblem.category).name;
+
+  const blockStart = Math.floor(index / 10) * 10;
+  const markCount =
+    session.mode === "fixed" && session.targetCount !== null
+      ? Math.min(10, Math.max(1, session.targetCount - blockStart))
+      : 10;
+
+  const isLastFixed =
+    session.mode === "fixed" && session.targetCount !== null && index + 1 >= session.targetCount;
+
+  const kindText =
+    feedback?.kind === "correct"
+      ? (feedback.cheer ?? "Correct")
+      : feedback?.kind === "wrong"
+        ? (feedback.reason ?? "Not quite")
+        : feedback?.kind === "timeout"
+          ? "Time's up"
+          : categoryLabel;
 
   return (
-    <AppShell hideNav>
-      <div className="flex flex-1 flex-col justify-between gap-2">
-        {/* Top bar */}
-        <header className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold tabular-nums">
-              {session.mode === "fixed" && session.targetCount !== null
-                ? `${index + 1} of ${session.targetCount}`
-                : `#${index + 1}`}
-            </span>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              Total {formatMs(sessionElapsedMs)}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label={paused ? "Resume" : "Pause"}
-              className="size-12"
-              onClick={() => setPaused((p) => !p)}
-            >
-              {paused ? <Play className="size-5" /> : <Pause className="size-5" />}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="End session"
-              className="size-12"
-              onClick={() => {
-                setPaused(true);
-                setConfirmEndOpen(true);
-              }}
-            >
-              <Square className="size-4" />
-            </Button>
-          </div>
-        </header>
+    <SqShell hideNav enter pageClassName="play" dataPad={extraRows.length > 0}>
+      <header className="bar">
+        <button
+          type="button"
+          className="square"
+          aria-label={paused ? "Resume" : "Pause"}
+          onClick={() => setPaused((p) => !p)}
+        >
+          {paused ? <Play size={20} weight="bold" /> : <Pause size={20} weight="bold" />}
+        </button>
 
-        {/* Prompt + stopwatch */}
-        <div className="flex flex-1 flex-col justify-center gap-3">
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                {currentProblem.problemType.replaceAll("-", " ")}
-              </span>
-              {combo >= 2 && (
-                <span className="animate-pop-in inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-400 tabular-nums">
-                  <Flame className="size-3.5" aria-hidden="true" />
-                  {combo}
-                </span>
-              )}
-            </div>
-            <span
-              className={cn(
-                "text-sm font-semibold tabular-nums",
-                remainingMs !== null && remainingMs <= 3000
-                  ? "text-destructive"
-                  : "text-muted-foreground",
-              )}
-            >
-              {remainingMs !== null ? `${formatMs(remainingMs)} left` : formatMs(questionElapsedMs)}
-            </span>
-          </div>
-
-          <Card>
-            <CardContent className="flex min-h-28 items-center justify-center px-4 py-6 text-center">
-              {paused ? (
-                <div className="flex flex-col items-center gap-2">
-                  <span className="text-lg font-semibold">Paused</span>
-                  <Button type="button" size="sm" onClick={() => setPaused(false)}>
-                    Resume
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-3xl font-bold leading-snug tracking-tight tabular-nums break-words">
-                  {currentProblem.prompt}
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Answer display (read-only, native keyboard suppressed) */}
-          {isTwoField ? (
-            <div className="grid grid-cols-2 gap-2">
-              <div
-                onClick={() => setActiveField("a")}
-                className={cn(
-                  "flex min-h-14 cursor-pointer items-center gap-2 rounded-lg border px-3",
-                  activeField === "a" ? "border-primary bg-accent/40" : "border-border bg-card",
-                )}
-              >
-                <span className="text-sm font-medium text-muted-foreground">
-                  {currentProblem.answer.kind === "pair" ? "x =" : "p ="}
-                </span>
-                <input
-                  readOnly
-                  inputMode="none"
-                  value={fieldA}
-                  aria-label={currentProblem.answer.kind === "pair" ? "x value" : "p value"}
-                  className="w-full bg-transparent text-lg font-semibold tabular-nums outline-none"
-                />
-              </div>
-              <div
-                onClick={() => setActiveField("b")}
-                className={cn(
-                  "flex min-h-14 cursor-pointer items-center gap-2 rounded-lg border px-3",
-                  activeField === "b" ? "border-primary bg-accent/40" : "border-border bg-card",
-                )}
-              >
-                <span className="text-sm font-medium text-muted-foreground">
-                  {currentProblem.answer.kind === "pair" ? "y =" : "q ="}
-                </span>
-                <input
-                  readOnly
-                  inputMode="none"
-                  value={fieldB}
-                  aria-label={currentProblem.answer.kind === "pair" ? "y value" : "q value"}
-                  className="w-full bg-transparent text-lg font-semibold tabular-nums outline-none"
-                />
-              </div>
-            </div>
-          ) : (
-            <div
-              className={cn(
-                "flex min-h-14 items-center rounded-xl border-2 bg-card px-4 transition-colors duration-150",
-                feedback?.kind === "correct"
-                  ? "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
-                  : feedback !== null
-                    ? "border-destructive bg-destructive/10"
-                    : "border-border",
-              )}
-            >
-              <input
-                readOnly
-                inputMode="none"
-                value={fieldA}
-                placeholder="Tap keypad to answer"
-                aria-label="Answer"
-                className="w-full bg-transparent text-center text-2xl font-bold tabular-nums outline-none placeholder:text-sm placeholder:font-normal placeholder:text-muted-foreground"
-              />
-            </div>
-          )}
-
-          {unreadableMsg && (
-            <Alert>
-              <AlertDescription className="text-center text-sm font-medium">
-                {unreadableMsg}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {feedback && (
-            <div
-              className={cn(
-                "animate-pop-in flex items-center justify-between gap-3 rounded-xl border-2 px-4 py-3",
-                feedback.kind === "correct"
-                  ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                  : "border-destructive/60 bg-destructive/15 text-foreground",
-              )}
-            >
-              <div className="flex items-center gap-2.5">
-                {feedback.kind === "correct" ? (
-                  <CheckCircle2 className="size-6 shrink-0 text-emerald-500 dark:text-emerald-400" />
-                ) : (
-                  <XCircle className="size-6 shrink-0 text-destructive" />
-                )}
-                <div className="flex flex-col">
-                  <span className="flex items-center gap-1.5 text-base font-bold">
-                    {feedback.kind === "correct" ? (
-                      <>
-                        {feedback.cheer ?? "Correct!"}
-                        <Sparkles
-                          className="size-4 text-emerald-500 dark:text-emerald-400"
-                          aria-hidden="true"
-                        />
-                      </>
-                    ) : feedback.kind === "timeout" ? (
-                      "Time's up"
-                    ) : (
-                      (feedback.reason ?? "Wrong")
-                    )}
-                  </span>
-                  {feedback.kind !== "correct" && (
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      Answer: {feedback.expectedDisplay}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <Button
-                type="button"
-                variant={feedback.kind === "correct" ? "default" : "secondary"}
-                className={cn(
-                  "min-h-12 px-4 font-semibold",
-                  feedback.kind === "correct" && "bg-emerald-600 text-white hover:bg-emerald-500",
-                )}
-                onClick={() => void advanceQuestion()}
-              >
-                Next
-                <ArrowRight className="size-4" data-icon="inline-end" />
-              </Button>
-            </div>
-          )}
+        <div>
+          <span>
+            <b>{index + 1}</b>
+            {session.mode === "fixed" && session.targetCount !== null
+              ? ` / ${session.targetCount}`
+              : " · endless"}
+          </span>
+          <small>
+            Total <b>{formatPlayTime(sessionElapsedMs)}</b>
+          </small>
         </div>
 
-        {/* Keypad + Skip */}
-        <div className="flex flex-col gap-1.5 pt-1">
-          {!feedback && (
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={paused}
-                className="min-h-12 px-3 text-xs text-muted-foreground"
-                onClick={() => void handleSkip()}
-              >
-                <SkipForward className="size-4" data-icon="inline-start" />
-                Skip
-              </Button>
-            </div>
-          )}
-          <MathKeypad
-            answerKind={currentProblem.answer.kind}
-            disabled={feedback !== null || paused}
-            hasSecondField={isTwoField}
-            onNextField={() => setActiveField((prev) => (prev === "a" ? "b" : "a"))}
-            onKey={handleKey}
-            onBackspace={handleBackspace}
-            onSubmit={() => void handleSubmit()}
-          />
-        </div>
+        <button
+          type="button"
+          className="square"
+          aria-label="End sheet"
+          onClick={() => {
+            setPaused(true);
+            setConfirmEndOpen(true);
+          }}
+        >
+          <X size={20} weight="bold" />
+        </button>
+      </header>
+
+      <div className="marks" aria-hidden="true">
+        {Array.from({ length: markCount }, (_, offset) => {
+          const qIdx = blockStart + offset;
+          const m = marks[qIdx];
+          return (
+            <i key={qIdx} data-now={qIdx === index ? "" : undefined}>
+              {m === "correct" && <Tick />}
+              {(m === "wrong" || m === "timeout") && "×"}
+              {m === "skipped" && "−"}
+            </i>
+          );
+        })}
       </div>
 
-      {/* Confirm End Session Dialog */}
-      <Dialog open={confirmEndOpen} onOpenChange={setConfirmEndOpen}>
-        <DialogContent className="max-w-[360px]">
-          <DialogHeader>
-            <DialogTitle>End session?</DialogTitle>
-            <DialogDescription>
-              Your answered questions so far are saved and will appear in the session report.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex-row gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-12 flex-1"
-              onClick={() => {
-                setConfirmEndOpen(false);
-                setPaused(false);
-              }}
-            >
-              Keep playing
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              className="min-h-12 flex-1"
-              onClick={() => void finishSession()}
-            >
-              End &amp; Report
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </AppShell>
+      <main key={index} className="work">
+        <div
+          className="kind"
+          data-tone={feedback ? (feedback.kind === "correct" ? "ok" : "bad") : undefined}
+        >
+          <span>{kindText}</span>
+          {combo >= 2 && <em className="hand">{combo} in a row</em>}
+        </div>
+
+        <div className="question hand" data-len={promptLenAttr(promptText)}>
+          {promptText}
+        </div>
+
+        {isTwoField ? (
+          <SqPairFields
+            labelA={currentProblem.answer.kind === "completeSquare" ? "p =" : "x ="}
+            labelB={currentProblem.answer.kind === "completeSquare" ? "q =" : "y ="}
+            valueA={fieldA}
+            valueB={fieldB}
+            activeField={activeField}
+            feedback={feedback}
+            remainingRatio={remainingRatio}
+            isLow={isLow}
+            onSelectField={(f) => {
+              if (feedback === null && !paused) setActiveField(f);
+            }}
+          />
+        ) : (
+          <SqAnswerField
+            value={fieldA}
+            feedback={feedback}
+            remainingRatio={remainingRatio}
+            isLow={isLow}
+          />
+        )}
+
+        <div className="after">
+          {unreadableMsg ? (
+            <p className="unread" role="status">
+              {unreadableMsg}
+            </p>
+          ) : feedback?.kind === "wrong" || feedback?.kind === "timeout" ? (
+            <div className="fix">
+              <div className="correct hand" data-len={correctLenAttr(expectedText)}>
+                <PenRing />
+                <span>{expectedText}</span>
+              </div>
+              {getWorkedSteps(currentProblem).length > 0 && (
+                <p className="hand">
+                  {getWorkedSteps(currentProblem).map((line, i) => (
+                    <span key={i} style={{ "--i": i } as CSSProperties}>
+                      {showMath(line)}
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
+          ) : feedback === null ? (
+            <div className="clock hand" data-low={isLow ? "" : undefined}>
+              {remainingMs !== null ? (
+                <>
+                  {(remainingMs / 1000).toFixed(1)}
+                  <small>s left</small>
+                </>
+              ) : (
+                <>
+                  {(questionElapsedMs / 1000).toFixed(1)}
+                  <small>s</small>
+                </>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </main>
+
+      <div className="skip">
+        {feedback === null ? (
+          <button type="button" onClick={() => void handleSkip()}>
+            Skip <ArrowRight size={16} weight="bold" />
+          </button>
+        ) : (
+          <button type="button" onClick={() => void advanceQuestion()}>
+            {isLastFixed ? "See marked sheet" : "Next"} <ArrowRight size={16} weight="bold" />
+          </button>
+        )}
+      </div>
+
+      <SqKeypad
+        answerKind={currentProblem.answer.kind}
+        disabled={paused}
+        hasSecondField={isTwoField}
+        onKey={handleKey}
+        onBackspace={handleBackspace}
+        onSubmit={() => void handleSubmit()}
+        onNextField={
+          isTwoField
+            ? () => {
+                if (feedback === null && !paused) {
+                  setActiveField((f) => (f === "a" ? "b" : "a"));
+                }
+              }
+            : undefined
+        }
+      />
+
+      <SqPauseCover
+        mode={confirmEndOpen ? "confirm-end" : paused ? "paused" : null}
+        onResume={() => setPaused(false)}
+        onOpenEnd={() => setConfirmEndOpen(true)}
+        onConfirmEnd={() => void finishSession()}
+        onCancelEnd={() => {
+          setConfirmEndOpen(false);
+          setPaused(false);
+        }}
+      />
+    </SqShell>
   );
 }

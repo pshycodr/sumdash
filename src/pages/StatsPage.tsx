@@ -1,37 +1,34 @@
-import { BarChart3, Flame, Trophy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight } from "@phosphor-icons/react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { AppShell } from "@/components/AppShell";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer";
-import { Progress } from "@/components/ui/progress";
+import { SqShell } from "@/components/squared/SqShell";
 import { type AttemptRecord, db, getLocalDateString, type SessionRecord } from "@/db";
+import { computeTableFacts, computeWeeklyMedians } from "@/db/facts";
 import {
   buildHeatmap,
-  type CategoryLevelStat,
   computeCategoryLevelStats,
   computeStreaks,
   type HeatmapDay,
 } from "@/db/stats";
-import { CATEGORIES, getCategoryMeta } from "@/engine";
-import { cn } from "@/lib/utils";
+import { type CategoryId, getCategoryMeta } from "@/engine";
+import { useActiveSessionStore } from "@/stores/session";
 import { useSettingsStore } from "@/stores/settings";
 
 function formatSec(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
+function intensityLevel(answeredCount: number, dailyGoal: number): "1" | "2" | "3" | undefined {
+  if (answeredCount <= 0) return undefined;
+  if (answeredCount >= dailyGoal) return "3";
+  if (answeredCount >= Math.max(1, Math.ceil(dailyGoal / 2))) return "2";
+  return "1";
+}
+
 export function StatsPage() {
   const navigate = useNavigate();
   const dailyGoal = useSettingsStore((s) => s.dailyGoal);
+  const startWeakDrill = useActiveSessionStore((s) => s.startWeakDrill);
 
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
@@ -54,11 +51,14 @@ export function StatsPage() {
 
   if (loading) {
     return (
-      <AppShell>
-        <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-          Loading stats…
+      <SqShell>
+        <div className="scroll">
+          <h1 className="h1">Progress</h1>
+          <div className="blank">
+            <p className="hand">Loading progress…</p>
+          </div>
         </div>
-      </AppShell>
+      </SqShell>
     );
   }
 
@@ -66,19 +66,23 @@ export function StatsPage() {
   const streaks = computeStreaks(attempts, dailyGoal, today);
   const heatmap = buildHeatmap(attempts, dailyGoal, today, 84);
   const catLevelStats = computeCategoryLevelStats(sessions, attempts);
+  const { weakFacts } = computeTableFacts(attempts);
+  const weeklyMedians = computeWeeklyMedians(attempts, today, 12);
+  const activeWeeks = weeklyMedians.filter((w) => w.medianMs !== null);
+  const maxWeekMs = Math.max(2000, ...activeWeeks.map((w) => w.medianMs ?? 0));
+  const chartPath = activeWeeks
+    .map((w, idx) => {
+      const x = 36 + (w.weekIndex / 11) * 268;
+      const y = 92 - ((w.medianMs ?? 0) / maxWeekMs) * 74;
+      return `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
 
   const totalAnswered = attempts.filter((a) => a.result !== "skipped").length;
   const totalCorrect = attempts.filter((a) => a.result === "correct").length;
   const overallAcc = attempts.length > 0 ? Math.round((totalCorrect / attempts.length) * 100) : 0;
   const completedSessions = sessions.filter((s) => s.status === "completed").length;
 
-  // Group heatmap into 12 columns of 7 days
-  const weeks: HeatmapDay[][] = [];
-  for (let i = 0; i < heatmap.length; i += 7) {
-    weeks.push(heatmap.slice(i, i + 7));
-  }
-
-  // Day drawer breakdown
   const dayBreakdown = selectedDay
     ? (() => {
         const byKey = new Map<
@@ -97,217 +101,224 @@ export function StatsPage() {
           entry.attempts.push(a);
           byKey.set(key, entry);
         }
-        return Array.from(byKey.values());
+        return Array.from(byKey.values()).map((entry) => {
+          const correct = entry.attempts.filter((a) => a.result === "correct").length;
+          const acc = Math.round((correct / entry.attempts.length) * 100);
+          let catName = entry.category;
+          let lvlName = `L${entry.level}`;
+          try {
+            const meta = getCategoryMeta(entry.category as CategoryId);
+            catName = meta.name;
+            lvlName = meta.levels[entry.level - 1]?.label ?? `L${entry.level}`;
+          } catch {
+            // fallback
+          }
+          return {
+            key: `${entry.category}:${entry.level}`,
+            catName,
+            lvlName,
+            total: entry.attempts.length,
+            correct,
+            acc,
+          };
+        });
       })()
     : [];
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-4 pb-4">
-        <header className="pt-1">
-          <h1 className="text-xl font-bold tracking-tight">Stats</h1>
-          <p className="text-xs text-muted-foreground">
-            Streaks, 12-week activity, and per-level accuracy
-          </p>
-        </header>
+    <SqShell>
+      <div className="scroll">
+        <h1 className="h1">Progress</h1>
+
+        <div className="figures">
+          <span>
+            <b className="hand">{streaks.currentStreak}</b>Current
+          </span>
+          <span>
+            <b className="hand">{streaks.longestStreak}</b>Best
+          </span>
+          <span>
+            <b className="hand">{completedSessions}</b>Sheets
+          </span>
+        </div>
+
+        <div
+          className="goal"
+          style={
+            {
+              "--p": Math.min(1, streaks.todayAnswered / Math.max(1, dailyGoal)),
+            } as CSSProperties
+          }
+        >
+          <div>
+            <span>Today&apos;s goal</span>
+            <span>
+              <b className="hand">{streaks.todayAnswered}</b> / {dailyGoal}
+            </span>
+          </div>
+          <i />
+        </div>
+
+        <div className="figures figures--two">
+          <span>
+            <b className="hand">{totalAnswered}</b>Sums answered
+          </span>
+          <span>
+            <b className="hand">{overallAcc}%</b>Accuracy
+          </span>
+        </div>
+
+        <h2 className="h2">Last 12 weeks</h2>
+        <p className="tip">Tap any square for that day&apos;s breakdown.</p>
+
+        <div className="calendar" role="group" aria-label="12-week practice calendar">
+          {heatmap.map((day) => {
+            const v = intensityLevel(day.answered, dailyGoal);
+            const selected = selectedDay?.localDate === day.localDate;
+            return (
+              <button
+                key={day.localDate}
+                type="button"
+                data-v={v}
+                aria-pressed={selected}
+                aria-label={`${day.localDate}: ${day.answered} answered`}
+                onClick={() =>
+                  setSelectedDay((prev) => (prev?.localDate === day.localDate ? null : day))
+                }
+              />
+            );
+          })}
+        </div>
+
+        {selectedDay && (
+          <>
+            <div className="daynote hand">
+              {selectedDay.localDate} · {selectedDay.answered} answered ({selectedDay.correct}{" "}
+              right)
+            </div>
+            {dayBreakdown.length > 0 && (
+              <ul className="rows rows--day">
+                {dayBreakdown.map((item) => (
+                  <li key={item.key}>
+                    <span>
+                      {item.catName} · {item.lvlName}
+                    </span>
+                    <b className="hand">
+                      {item.correct}/{item.total} ({item.acc}%)
+                    </b>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
 
         {attempts.length === 0 ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-              <BarChart3 className="size-10 text-muted-foreground" aria-hidden="true" />
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-semibold">No practice yet</p>
-                <p className="text-xs text-muted-foreground">
-                  Finish a session to see your streak, heatmap, and speed breakdown.
-                </p>
-              </div>
-              <Button type="button" className="min-h-12" onClick={() => navigate("/")}>
-                Start practicing
-              </Button>
-            </CardContent>
-          </Card>
+          <div className="blank">
+            <p className="hand">No marked sheets yet.</p>
+            <p>Finish a sheet from Practise and your progress will appear here.</p>
+            <button
+              type="button"
+              className="btn"
+              style={{ justifyContent: "center" }}
+              onClick={() => navigate("/")}
+            >
+              Open Practise
+            </button>
+          </div>
         ) : (
           <>
-            {/* Streak & Daily goal */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <Card>
-                <CardContent className="flex items-center gap-3 py-3.5">
-                  <Flame className="size-6 shrink-0 text-primary" />
-                  <div>
-                    <p className="text-xl font-bold tabular-nums">{streaks.currentStreak}d</p>
-                    <p className="text-xs text-muted-foreground">Current streak</p>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="flex items-center gap-3 py-3.5">
-                  <Trophy className="size-6 shrink-0 text-primary" />
-                  <div>
-                    <p className="text-xl font-bold tabular-nums">{streaks.longestStreak}d</p>
-                    <p className="text-xs text-muted-foreground">Longest streak</p>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+            {activeWeeks.length > 0 && (
+              <>
+                <h2 className="h2">12-week median speed</h2>
+                <svg className="chart" viewBox="0 0 320 110" aria-label="12-week median speed">
+                  <line x1="36" y1="18" x2="304" y2="18" />
+                  <line x1="36" y1="55" x2="304" y2="55" />
+                  <line x1="36" y1="92" x2="304" y2="92" />
+                  <text x="30" y="22">
+                    {formatSec(maxWeekMs)}
+                  </text>
+                  <text x="30" y="59">
+                    {formatSec(Math.round(maxWeekMs / 2))}
+                  </text>
+                  <text x="30" y="96">
+                    0s
+                  </text>
+                  {activeWeeks.length > 1 && <path d={chartPath} pathLength={1} />}
+                  {activeWeeks.map((w, idx) => {
+                    const x = 36 + (w.weekIndex / 11) * 268;
+                    const y = 92 - ((w.medianMs ?? 0) / maxWeekMs) * 74;
+                    return (
+                      <circle
+                        key={w.weekStart}
+                        cx={x}
+                        cy={y}
+                        r={4.5}
+                        style={{ "--i": idx } as CSSProperties}
+                      />
+                    );
+                  })}
+                </svg>
+              </>
+            )}
 
-            <Card>
-              <CardContent className="flex flex-col gap-2 py-3.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium">Today&apos;s goal</span>
-                  <span className="tabular-nums text-muted-foreground">
-                    {streaks.todayAnswered} / {dailyGoal} answered
-                  </span>
-                </div>
-                <Progress
-                  value={Math.min(
-                    100,
-                    dailyGoal > 0 ? (streaks.todayAnswered / dailyGoal) * 100 : 0,
-                  )}
-                />
-              </CardContent>
-            </Card>
-
-            {/* 12-week heatmap */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-semibold">Last 12 Weeks</CardTitle>
-                <CardDescription className="text-xs">
-                  Tap any day to inspect details
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-12 gap-1.5">
-                  {weeks.map((week, wi) => (
-                    <div key={wi} className="flex flex-col gap-1.5">
-                      {week.map((day) => {
-                        const intensity =
-                          day.answered === 0
-                            ? "bg-muted/50"
-                            : day.qualifies
-                              ? "bg-primary"
-                              : "bg-primary/40";
-                        return (
-                          <button
-                            key={day.localDate}
-                            type="button"
-                            aria-label={`${day.localDate}: ${day.answered} answered`}
-                            onClick={() => setSelectedDay(day)}
-                            className={cn(
-                              "aspect-square w-full rounded-[3px] transition-opacity active:opacity-75",
-                              intensity,
-                            )}
-                          />
-                        );
-                      })}
-                    </div>
+            {weakFacts.length > 0 && (
+              <>
+                <h2 className="h2">Weak facts</h2>
+                <ul className="rows rows--weak">
+                  {weakFacts.map((wf) => (
+                    <li key={wf.key}>
+                      <span className="hand">
+                        {wf.a} × {wf.b}
+                      </span>
+                      <b className="hand">
+                        {wf.medianMs !== null ? formatSec(wf.medianMs) : `${wf.wrongCount} wrong`}
+                      </b>
+                    </li>
                   ))}
-                </div>
-              </CardContent>
-            </Card>
+                </ul>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    void startWeakDrill(weakFacts.map((w) => w.problemId)).then((id) =>
+                      navigate(`/play/${id}`),
+                    );
+                  }}
+                >
+                  <span>Practise weak sums (3×)</span>
+                  <ArrowRight size={20} weight="bold" />
+                </button>
+              </>
+            )}
 
-            {/* All-time totals */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-semibold">All-Time</CardTitle>
-              </CardHeader>
-              <CardContent className="grid grid-cols-3 gap-2 text-center">
-                <div>
-                  <p className="text-lg font-bold tabular-nums">{completedSessions}</p>
-                  <p className="text-[11px] text-muted-foreground">Sessions</p>
-                </div>
-                <div>
-                  <p className="text-lg font-bold tabular-nums">{totalAnswered}</p>
-                  <p className="text-[11px] text-muted-foreground">Answered</p>
-                </div>
-                <div>
-                  <p className="text-lg font-bold tabular-nums">{overallAcc}%</p>
-                  <p className="text-[11px] text-muted-foreground">Accuracy</p>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Per category & level */}
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-semibold">By Category &amp; Level</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2.5">
-                {catLevelStats.map((stat: CategoryLevelStat) => {
-                  const cat = CATEGORIES.find((c) => c.id === stat.category);
-                  const lvlLabel =
-                    cat?.levels.find((l) => l.level === stat.level)?.label ?? `Level ${stat.level}`;
-                  return (
-                    <div
-                      key={`${stat.category}:${stat.level}`}
-                      className="flex items-center justify-between border-b border-border/50 pb-2 text-sm last:border-0 last:pb-0"
-                    >
-                      <div className="flex flex-col">
-                        <span className="font-medium">
-                          {cat?.name ?? stat.category} · {lvlLabel}
+            {catLevelStats.length > 0 && (
+              <>
+                <h2 className="h2">By subject and level</h2>
+                <ul className="rows rows--levels">
+                  {catLevelStats.map((row) => {
+                    const meta = getCategoryMeta(row.category);
+                    const lvlLabel = meta.levels[row.level - 1]?.label ?? `L${row.level}`;
+                    return (
+                      <li key={`${row.category}:${row.level}`}>
+                        <div>
+                          <strong>{meta.name}</strong>
+                          <small>
+                            {lvlLabel} · {row.total} sums
+                          </small>
+                        </div>
+                        <span className="hand">
+                          {formatSec(row.medianTimeMs)} · <b>{Math.round(row.accuracy * 100)}%</b>
                         </span>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          Median {formatSec(stat.medianTimeMs)}
-                          {stat.bestSessionAccuracy !== null
-                            ? ` · Best ${Math.round(stat.bestSessionAccuracy * 100)}%`
-                            : ""}
-                        </span>
-                      </div>
-                      <Badge variant="outline" className="tabular-nums">
-                        {Math.round(stat.accuracy * 100)}% ({stat.total})
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </CardContent>
-            </Card>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
           </>
         )}
       </div>
-
-      {/* Day detail drawer */}
-      <Drawer
-        open={selectedDay !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedDay(null);
-        }}
-      >
-        <DrawerContent className="mx-auto max-w-[430px]">
-          <DrawerHeader>
-            <DrawerTitle>{selectedDay?.localDate}</DrawerTitle>
-            <DrawerDescription>
-              {selectedDay?.answered ?? 0} answered ·{" "}
-              {Math.round((selectedDay?.accuracy ?? 0) * 100)}% accuracy · avg{" "}
-              {formatSec(selectedDay?.avgTimeMs ?? 0)}
-            </DrawerDescription>
-          </DrawerHeader>
-          <div className="flex flex-col gap-2 px-4 pb-6">
-            {dayBreakdown.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No questions practiced on this day.</p>
-            ) : (
-              dayBreakdown.map((item) => {
-                const meta = getCategoryMeta(item.category as (typeof CATEGORIES)[number]["id"]);
-                const lvlLabel =
-                  meta.levels.find((l) => l.level === item.level)?.label ?? `Level ${item.level}`;
-                const c = item.attempts.filter((a) => a.result === "correct").length;
-                const avg = item.attempts.reduce((s, a) => s + a.timeMs, 0) / item.attempts.length;
-                return (
-                  <div
-                    key={`${item.category}:${item.level}`}
-                    className="flex items-center justify-between rounded-md border border-border p-3 text-sm"
-                  >
-                    <span>
-                      {meta.name} · {lvlLabel}
-                    </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {c}/{item.attempts.length} · {formatSec(avg)}
-                    </span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </DrawerContent>
-      </Drawer>
-    </AppShell>
+    </SqShell>
   );
 }

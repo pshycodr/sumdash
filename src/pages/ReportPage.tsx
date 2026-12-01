@@ -1,18 +1,18 @@
-import { Home, RotateCcw, Share2, Wrench } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, ShareNetwork, X } from "@phosphor-icons/react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
-import { AppShell } from "@/components/AppShell";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Choice } from "@/components/squared/Choice";
+import { showMath } from "@/components/squared/display";
+import { PenRing } from "@/components/squared/PenRing";
 import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
+  formatReportDuration,
+  formatReportSec,
+  getMarginNote,
+} from "@/components/squared/reportHelpers";
+import { SqMissingSession } from "@/components/squared/SqMissingSession";
+import { SqShell } from "@/components/squared/SqShell";
+import { Tick } from "@/components/squared/Tick";
 import { type AttemptRecord, getSessionWithAttempts, type SessionRecord } from "@/db";
 import { computeSessionReport } from "@/db/stats";
 import { getCategoryMeta } from "@/engine";
@@ -20,24 +20,7 @@ import { shareText } from "@/platform/share";
 import { useActiveSessionStore } from "@/stores/session";
 import type { SessionConfig } from "@/stores/settings";
 
-function formatDuration(ms: number): string {
-  const sec = Math.round(ms / 1000);
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return m > 0 ? `${m}m ${s}s` : `${s}s`;
-}
-
-function formatSec(ms: number | null): string {
-  if (ms === null) return "—";
-  return `${(ms / 1000).toFixed(1)}s`;
-}
-
-const chartConfig: ChartConfig = {
-  timeSec: {
-    label: "Time (s)",
-    color: "var(--chart-1)",
-  },
-};
+type SheetFilter = "all" | "mistakes";
 
 export function ReportPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -48,6 +31,7 @@ export function ReportPage() {
   const [session, setSession] = useState<SessionRecord | undefined>();
   const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<SheetFilter>("all");
 
   useEffect(() => {
     if (!sessionId) return;
@@ -66,36 +50,40 @@ export function ReportPage() {
 
   if (loading) {
     return (
-      <AppShell hideNav>
-        <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-          Loading report…
+      <SqShell hideNav enter>
+        <div className="cover" data-on="">
+          <div>
+            <div className="cover__title hand">Marking sheet…</div>
+            <p>Adding up your answers.</p>
+          </div>
         </div>
-      </AppShell>
+      </SqShell>
     );
   }
 
   if (!session) {
     return (
-      <AppShell hideNav>
-        <div className="flex flex-1 flex-col items-center justify-center gap-4">
-          <p className="text-sm text-muted-foreground">Session not found.</p>
-          <Button type="button" onClick={() => navigate("/")}>
-            Home
-          </Button>
-        </div>
-      </AppShell>
+      <SqShell hideNav enter>
+        <SqMissingSession
+          title="Sheet not found"
+          description="This marked sheet is no longer saved on this device."
+          onBack={() => navigate("/")}
+        />
+      </SqShell>
     );
   }
 
   const report = computeSessionReport(session, attempts);
   const meta = getCategoryMeta(session.category);
   const accuracyPct = Math.round(report.accuracy * 100);
+  const mistakeCount = report.wrongAttempts.length;
 
-  const chartData = report.perQuestion.map((q) => ({
-    q: `#${q.index}`,
-    timeSec: Number((q.timeMs / 1000).toFixed(2)),
-    isWrong: q.isWrong,
-  }));
+  const visibleAttempts =
+    filter === "mistakes"
+      ? attempts.filter((a) => a.result === "wrong" || a.result === "timeout")
+      : attempts;
+
+  const maxBarMs = Math.max(1000, ...report.perQuestion.map((q) => q.timeMs));
 
   const handlePlayAgain = async () => {
     const maxLevel = Math.max(...session.levels, 1);
@@ -123,241 +111,219 @@ export function ReportPage() {
       `Sumdash — ${meta.name}`,
       `Accuracy: ${accuracyPct}% (${report.correct}/${report.totalPresented})`,
       `Answered: ${report.totalAnswered} · Wrong: ${report.wrong} · Skipped: ${report.skipped}`,
-      `Avg time: ${formatSec(report.avgTimeMs)} · Median: ${formatSec(report.medianTimeMs)}`,
-      `Duration: ${formatDuration(report.durationMs)}`,
+      `Avg time: ${formatReportSec(report.avgTimeMs)} · Median: ${formatReportSec(report.medianTimeMs)}`,
+      `Duration: ${formatReportDuration(report.durationMs)}`,
     ].join("\n");
     const ok = await shareText("Sumdash Session Report", summary);
     if (ok) toast.success("Summary ready to share");
   };
 
   return (
-    <AppShell hideNav>
-      <div className="flex flex-col gap-4 pb-6">
-        <header className="flex items-center justify-between pt-1">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">
-              {accuracyPct >= 90
-                ? "Unstoppable!"
-                : accuracyPct >= 70
-                  ? "Solid Run!"
-                  : "Session Report"}
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              {meta.name} · {formatDuration(report.durationMs)}
-            </p>
+    <SqShell hideNav enter>
+      <header className="bar bar--results">
+        <button
+          type="button"
+          className="square"
+          aria-label="Back to Practise"
+          onClick={() => navigate("/")}
+        >
+          <ArrowLeft size={20} weight="bold" />
+        </button>
+
+        <div>
+          <span>Marked sheet</span>
+          <small>
+            {meta.name} · {formatReportDuration(report.durationMs)}
+          </small>
+        </div>
+
+        <button
+          type="button"
+          className="square"
+          aria-label="Share"
+          onClick={() => void handleShare()}
+        >
+          <ShareNetwork size={20} weight="bold" />
+        </button>
+      </header>
+
+      <div className="scroll scroll--sheet">
+        {attempts.length === 0 ? (
+          <div className="blank">
+            <p className="hand">Nothing marked yet</p>
+            <p>No questions were answered on this sheet.</p>
           </div>
-          <Badge
-            variant={accuracyPct >= 70 ? "default" : "secondary"}
-            className="text-base font-bold tabular-nums"
-          >
-            {accuracyPct}%
-          </Badge>
-        </header>
-
-        {/* Core counts */}
-        <div className="grid grid-cols-4 gap-2">
-          <Card>
-            <CardContent className="flex flex-col items-center py-3 px-1">
-              <span className="text-lg font-bold tabular-nums">{report.totalAnswered}</span>
-              <span className="text-[11px] text-muted-foreground">Answered</span>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex flex-col items-center py-3 px-1">
-              <span className="text-lg font-bold text-primary tabular-nums">{report.correct}</span>
-              <span className="text-[11px] text-muted-foreground">Correct</span>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex flex-col items-center py-3 px-1">
-              <span className="text-lg font-bold text-destructive tabular-nums">
-                {report.wrong}
-              </span>
-              <span className="text-[11px] text-muted-foreground">Wrong</span>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex flex-col items-center py-3 px-1">
-              <span className="text-lg font-bold tabular-nums">{report.skipped}</span>
-              <span className="text-[11px] text-muted-foreground">Skipped</span>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Timing stats */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">Timing</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-3 gap-y-3 gap-x-2 text-center">
-            <div>
-              <p className="text-sm font-semibold tabular-nums">{formatSec(report.avgTimeMs)}</p>
-              <p className="text-[11px] text-muted-foreground">Average</p>
-            </div>
-            <div>
-              <p className="text-sm font-semibold tabular-nums">{formatSec(report.medianTimeMs)}</p>
-              <p className="text-[11px] text-muted-foreground">Median</p>
-            </div>
-            <div>
-              <p className="text-sm font-semibold tabular-nums">
-                {formatDuration(report.durationMs)}
+        ) : (
+          <>
+            <div className="score">
+              <div className="hand">
+                <PenRing />
+                <span>
+                  {report.correct}/{report.totalPresented}
+                </span>
+              </div>
+              <p>
+                <span>
+                  <b className="hand">{accuracyPct}%</b> accuracy
+                </span>
+                <span>
+                  <b className="hand">{formatReportSec(report.medianTimeMs)}</b> median
+                </span>
               </p>
-              <p className="text-[11px] text-muted-foreground">Duration</p>
             </div>
-            <div>
-              <p className="text-sm font-semibold tabular-nums">
-                {formatSec(report.fastestTimeMs)}
-              </p>
-              <p className="text-[11px] text-muted-foreground">Fastest</p>
-            </div>
-            <div>
-              <p className="text-sm font-semibold tabular-nums">
-                {formatSec(report.slowestTimeMs)}
-              </p>
-              <p className="text-[11px] text-muted-foreground">Slowest</p>
-            </div>
-            <div>
-              <p className="text-sm font-semibold tabular-nums">
-                {formatSec(report.avgCorrectTimeMs)} / {formatSec(report.avgWrongTimeMs)}
-              </p>
-              <p className="text-[11px] text-muted-foreground">Right / Wrong</p>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Time per question chart */}
-        {chartData.length > 0 && (
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold">Time per Question</CardTitle>
-              <CardDescription className="text-xs">
-                Wrong and timed-out questions highlighted
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ChartContainer config={chartConfig} className="h-44 w-full">
-                <BarChart data={chartData}>
-                  <CartesianGrid vertical={false} />
-                  <XAxis dataKey="q" tickLine={false} axisLine={false} />
-                  <YAxis tickLine={false} axisLine={false} width={30} unit="s" />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar dataKey="timeSec" radius={[4, 4, 0, 0]}>
-                    {chartData.map((entry) => (
-                      <Cell
-                        key={entry.q}
-                        fill={entry.isWrong ? "var(--destructive)" : "var(--chart-1)"}
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ChartContainer>
-            </CardContent>
-          </Card>
-        )}
+            <div className="note hand">
+              {getMarginNote(accuracyPct, report.correct, report.totalPresented)}
+            </div>
 
-        {/* Breakdown by problem type */}
-        {report.typeBreakdown.length > 0 && (
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold">By Problem Type</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2">
-              {report.typeBreakdown.map((item) => (
-                <div
-                  key={item.problemType}
-                  className="flex items-center justify-between border-b border-border/50 pb-2 last:border-0 last:pb-0"
-                >
-                  <span className="text-sm capitalize">
-                    {item.problemType.replaceAll("-", " ")}
+            {mistakeCount > 0 && (
+              <Choice
+                name="sheet-filter"
+                items={["all", "mistakes"] as const}
+                value={filter}
+                onPick={setFilter}
+                label={(v) => (v === "all" ? `All ${attempts.length}` : `Mistakes ${mistakeCount}`)}
+              />
+            )}
+
+            <ul className="marked">
+              {visibleAttempts.map((a, i) => (
+                <li key={a.id} style={{ "--i": i } as CSSProperties}>
+                  <span className="hand">
+                    {showMath(a.prompt)}
+                    {a.result === "correct" ? (
+                      <> = {showMath(a.expectedDisplay)}</>
+                    ) : (
+                      <>
+                        {a.userInput ? (
+                          <>
+                            {" "}
+                            <s>{showMath(a.userInput)}</s>
+                          </>
+                        ) : a.result === "timeout" ? (
+                          <>
+                            {" "}
+                            <s>time&apos;s up</s>
+                          </>
+                        ) : (
+                          <>
+                            {" "}
+                            <s>skipped</s>
+                          </>
+                        )}
+                        <em>{showMath(a.expectedDisplay)}</em>
+                      </>
+                    )}
                   </span>
-                  <div className="flex items-center gap-3 text-xs tabular-nums">
-                    <span className="text-muted-foreground">{formatSec(item.avgTimeMs)}</span>
-                    <Badge variant="outline">
-                      {Math.round(item.accuracy * 100)}% ({item.correct}/{item.total})
-                    </Badge>
-                  </div>
-                </div>
+                  <small className="hand">{formatReportSec(a.timeMs)}</small>
+                  {a.result === "correct" ? <Tick /> : <X size={18} weight="bold" />}
+                </li>
               ))}
-            </CardContent>
-          </Card>
-        )}
+            </ul>
 
-        {/* Wrong questions */}
-        {report.wrongAttempts.length > 0 && (
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold">
-                Mistakes ({report.wrongAttempts.length})
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2.5">
-              {report.wrongAttempts.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex flex-col gap-1 rounded-md border border-border/60 p-2.5 text-sm"
-                >
-                  <span className="font-medium tabular-nums">{a.prompt}</span>
-                  <div className="flex items-center justify-between text-xs tabular-nums">
-                    <span className="text-destructive">
-                      Yours: {a.result === "timeout" ? "Timed out" : a.userInput || "—"}
-                    </span>
-                    <span className="text-primary">Answer: {a.expectedDisplay}</span>
-                  </div>
+            <h2 className="h2">Answers</h2>
+            <div className="figures figures--four">
+              <span>
+                <b className="hand">{report.totalAnswered}</b>Answered
+              </span>
+              <span>
+                <b className="hand">{report.correct}</b>Correct
+              </span>
+              <span>
+                <b className="hand">{report.wrong}</b>Wrong
+              </span>
+              <span>
+                <b className="hand">{report.skipped}</b>Skipped
+              </span>
+            </div>
+
+            {report.perQuestion.length > 0 && (
+              <>
+                <h2 className="h2">Time per question</h2>
+                <div className="bars" data-many={report.perQuestion.length > 20 ? "" : undefined}>
+                  {report.perQuestion.map((q) => (
+                    <i
+                      key={q.index}
+                      data-miss={q.isWrong ? "" : undefined}
+                      style={{
+                        height: `${Math.max(8, Math.round((q.timeMs / maxBarMs) * 100))}%`,
+                      }}
+                      title={`#${q.index}: ${formatReportSec(q.timeMs)}`}
+                    />
+                  ))}
                 </div>
-              ))}
-            </CardContent>
-          </Card>
-        )}
+                <p className="bars__key">Red bars mark mistakes or timeouts</p>
+              </>
+            )}
 
-        {/* Actions */}
-        <div className="grid grid-cols-2 gap-2 pt-1">
-          <Button type="button" className="min-h-12" onClick={() => void handlePlayAgain()}>
-            <RotateCcw className="size-4" data-icon="inline-start" />
-            Play again
-          </Button>
-          {report.wrongAttempts.length > 0 ? (
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-12"
-              onClick={() => void handleReviewMistakes()}
-            >
-              <Wrench className="size-4" data-icon="inline-start" />
-              Review mistakes
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-12"
-              onClick={() => void handleShare()}
-            >
-              <Share2 className="size-4" data-icon="inline-start" />
-              Share
-            </Button>
-          )}
-          {report.wrongAttempts.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-12"
-              onClick={() => void handleShare()}
-            >
-              <Share2 className="size-4" data-icon="inline-start" />
-              Share
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            className={report.wrongAttempts.length > 0 ? "min-h-12" : "col-span-2 min-h-12"}
-            onClick={() => navigate("/")}
-          >
-            <Home className="size-4" data-icon="inline-start" />
-            Home
-          </Button>
-        </div>
+            <h2 className="h2">Timing</h2>
+            <div className="figures">
+              <span>
+                <b className="hand">{formatReportSec(report.avgTimeMs)}</b>Average
+              </span>
+              <span>
+                <b className="hand">{formatReportSec(report.medianTimeMs)}</b>Median
+              </span>
+              <span>
+                <b className="hand">{formatReportDuration(report.durationMs)}</b>Duration
+              </span>
+              <span>
+                <b className="hand">{formatReportSec(report.fastestTimeMs)}</b>Fastest
+              </span>
+              <span>
+                <b className="hand">{formatReportSec(report.slowestTimeMs)}</b>Slowest
+              </span>
+              <span>
+                <b className="hand">
+                  {formatReportSec(report.avgCorrectTimeMs)} /{" "}
+                  {formatReportSec(report.avgWrongTimeMs)}
+                </b>
+                Right / Wrong
+              </span>
+            </div>
+
+            {report.typeBreakdown.length > 0 && (
+              <>
+                <h2 className="h2">By question type</h2>
+                <ul className="rows">
+                  {report.typeBreakdown.map((row) => (
+                    <li key={row.problemType}>
+                      <span>{row.problemType}</span>
+                      <span className="hand">
+                        {formatReportSec(row.avgTimeMs)} ·{" "}
+                        <b>
+                          {Math.round(row.accuracy * 100)}% ({row.correct}/{row.total})
+                        </b>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
       </div>
-    </AppShell>
+
+      <footer className="actions">
+        {mistakeCount > 0 ? (
+          <>
+            <button type="button" className="btn" onClick={() => void handleReviewMistakes()}>
+              <span>
+                Review {mistakeCount} mistake{mistakeCount === 1 ? "" : "s"}
+              </span>
+              <ArrowRight size={20} weight="bold" />
+            </button>
+            <button type="button" className="link" onClick={() => void handlePlayAgain()}>
+              New sheet, same settings
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn" onClick={() => void handlePlayAgain()}>
+            <span>New sheet, same settings</span>
+            <ArrowRight size={20} weight="bold" />
+          </button>
+        )}
+      </footer>
+    </SqShell>
   );
 }

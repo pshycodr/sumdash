@@ -17,6 +17,7 @@ type ActiveSessionState = {
   accuracyMap: Map<string, number>;
   startNewSession: (config: SessionConfig) => Promise<string>;
   startReviewSession: (baseSession: SessionRecord, problemIds: string[]) => Promise<string>;
+  startWeakDrill: (problemIds: string[]) => Promise<string>;
   pullNextEndlessProblem: () => Problem | null;
   clearSession: () => void;
 };
@@ -66,7 +67,17 @@ export const useActiveSessionStore = create<ActiveSessionState>((set, get) => ({
 
     const sessionId = crypto.randomUUID();
     const accuracyMap = await getProblemAccuracyMap();
-    const rawBank = buildBankForLevels(config.category, levels);
+    const rawBankFull = buildBankForLevels(config.category, levels);
+    let rawBank = rawBankFull;
+    if (config.category === "tables" && config.tables && config.tables.length > 0) {
+      const allowed = new Set(config.tables);
+      const filtered = rawBankFull.filter((p) => {
+        const genPart = p.id.split(":")[2] ?? "";
+        const firstFactor = Number(genPart.replace("tables-", "").split("x")[0]);
+        return allowed.has(firstFactor);
+      });
+      if (filtered.length > 0) rawBank = filtered;
+    }
     const rng = mulberry32(Date.now() & 0xffffffff);
     const ordered = reshuffleByAccuracy(rawBank, accuracyMap, rng);
 
@@ -119,6 +130,41 @@ export const useActiveSessionStore = create<ActiveSessionState>((set, get) => ({
       session,
       problems,
       bank: problems,
+      accuracyMap: new Map(),
+    });
+    return sessionId;
+  },
+
+  startWeakDrill: async (problemIds) => {
+    const base = hydrateProblemsFromIds(problemIds);
+    const repeated: Problem[] = [];
+    for (let rep = 0; rep < 3; rep++) {
+      for (const p of base) {
+        repeated.push(p);
+      }
+    }
+    const rng = mulberry32(Date.now() & 0xffffffff);
+    for (let i = repeated.length - 1; i > 0; i--) {
+      const j = Math.floor(rng.next() * (i + 1));
+      const tmp = repeated[i]!;
+      repeated[i] = repeated[j]!;
+      repeated[j] = tmp;
+    }
+    const levels = Array.from(new Set(base.map((p) => p.level))).sort((a, b) => a - b);
+    const sessionId = crypto.randomUUID();
+    const session = await createSession({
+      id: sessionId,
+      startedAt: Date.now(),
+      category: "tables",
+      levels: levels.length > 0 ? levels : [1],
+      mode: "fixed",
+      targetCount: repeated.length,
+      timeLimitMs: null,
+    });
+    set({
+      session,
+      problems: repeated,
+      bank: base,
       accuracyMap: new Map(),
     });
     return sessionId;

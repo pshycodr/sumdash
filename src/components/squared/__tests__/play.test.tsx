@@ -1,0 +1,195 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fraction } from "mathjs";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Problem } from "@/engine";
+import { PlayPage } from "@/pages/PlayPage";
+import { useActiveSessionStore } from "@/stores/session";
+import { useSettingsStore } from "@/stores/settings";
+
+const saveAttemptMock = vi.fn().mockResolvedValue(undefined);
+const completeSessionMock = vi.fn().mockResolvedValue(undefined);
+
+vi.mock("@/db", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("@/db")>();
+  return {
+    ...orig,
+    saveAttempt: (...args: unknown[]) => saveAttemptMock(...args),
+    completeSession: (...args: unknown[]) => completeSessionMock(...args),
+  };
+});
+
+function makeProblem(overrides: Partial<Problem> & { answer: Problem["answer"] }): Problem {
+  return {
+    id: `p-${Math.random()}`,
+    category: "algebra",
+    level: 1,
+    problemType: "linear",
+    prompt: "Solve x + 2 = 5",
+    ...overrides,
+  };
+}
+
+function seedActiveSession(problems: Problem[], timeLimitMs: number | null = null) {
+  useSettingsStore.setState({ haptics: false, autoAdvance: false });
+  useActiveSessionStore.setState({
+    session: {
+      id: "sess-1",
+      startedAt: Date.now(),
+      endedAt: null,
+      status: "active",
+      category: problems[0]?.category ?? "tables",
+      levels: [1],
+      mode: "fixed",
+      targetCount: problems.length,
+      timeLimitMs,
+    },
+    problems,
+    bank: problems,
+  });
+}
+
+function renderPlay() {
+  return render(
+    <MemoryRouter initialEntries={["/play/sess-1"]}>
+      <Routes>
+        <Route path="/play/:sessionId" element={<PlayPage />} />
+        <Route path="/report/:sessionId" element={<div>Report Screen</div>} />
+        <Route path="/" element={<div>Home Screen</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("Squared PlayPage & Keypads", () => {
+  beforeEach(() => {
+    saveAttemptMock.mockClear();
+    completeSessionMock.mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    useActiveSessionStore.getState().clearSession();
+  });
+
+  it("renders number keypad, handles unreadable without recording, and records correct + combo", async () => {
+    seedActiveSession([
+      makeProblem({
+        category: "tables",
+        prompt: "7 × 8",
+        answer: { kind: "number", value: fraction(56) },
+      }),
+      makeProblem({
+        category: "tables",
+        prompt: "6 × 9",
+        answer: { kind: "number", value: fraction(54) },
+      }),
+    ]);
+
+    renderPlay();
+
+    // Submit empty -> unreadable
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Could not read that. Check your answer.");
+    expect(saveAttemptMock).not.toHaveBeenCalled();
+
+    // Typing clears unreadable
+    fireEvent.click(screen.getByRole("button", { name: "5" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "6" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(saveAttemptMock).toHaveBeenCalledTimes(1));
+    expect(saveAttemptMock.mock.calls[0]?.[0]).toMatchObject({
+      result: "correct",
+      userInput: "56",
+    });
+
+    // Advance to question 2
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    fireEvent.click(screen.getByRole("button", { name: "5" }));
+    fireEvent.click(screen.getByRole("button", { name: "4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(screen.getByText("2 in a row")).toBeInTheDocument());
+  });
+
+  it("renders expression, inequality, and roots keypads with extra rows", () => {
+    seedActiveSession([
+      makeProblem({
+        prompt: "Expand 2(x + 3)",
+        answer: { kind: "expression", target: "2x + 6", rule: "expanded" },
+      }),
+    ]);
+    const { unmount } = renderPlay();
+    expect(screen.getByRole("button", { name: "Squared" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "b" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "a" })).toBeInTheDocument();
+    unmount();
+
+    seedActiveSession([
+      makeProblem({
+        prompt: "2x > 6",
+        answer: { kind: "inequality", op: ">", boundary: fraction(3) },
+      }),
+    ]);
+    const r2 = renderPlay();
+    expect(screen.getByRole("button", { name: "Greater than" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Less than or equal" })).toBeInTheDocument();
+    r2.unmount();
+
+    seedActiveSession([
+      makeProblem({
+        prompt: "x² = 9",
+        answer: { kind: "roots", values: [fraction(-3), fraction(3)] },
+      }),
+    ]);
+    renderPlay();
+    expect(screen.getByRole("button", { name: "Comma" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Plus or minus" })).toBeInTheDocument();
+  });
+
+  it("renders pair (x=, y=) and completeSquare (p=, q=) with Next key", async () => {
+    seedActiveSession([
+      makeProblem({
+        prompt: "x + y = 5, x − y = 1",
+        answer: { kind: "pair", x: fraction(3), y: fraction(2) },
+      }),
+      makeProblem({
+        prompt: "x² + 6x + 5",
+        answer: { kind: "completeSquare", p: fraction(3), q: fraction(-4) },
+      }),
+    ]);
+    renderPlay();
+
+    expect(screen.getByText("x =")).toBeInTheDocument();
+    expect(screen.getByText("y =")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(saveAttemptMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(screen.getByText("p =")).toBeInTheDocument();
+    expect(screen.getByText("q =")).toBeInTheDocument();
+  });
+
+  it("opens Pause and End sheet covers", () => {
+    seedActiveSession([
+      makeProblem({
+        category: "tables",
+        prompt: "3 × 4",
+        answer: { kind: "number", value: fraction(12) },
+      }),
+    ]);
+    renderPlay();
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(screen.getByText("Paused")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "End this sheet" }));
+    expect(screen.getByText("End this sheet?")).toBeInTheDocument();
+  });
+});
