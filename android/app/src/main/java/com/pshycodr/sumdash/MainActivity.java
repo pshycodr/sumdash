@@ -1,4 +1,4 @@
-package com.pshycodr.sumdash;
+package site.aroy.sumdash;
 
 import com.getcapacitor.BridgeActivity;
 

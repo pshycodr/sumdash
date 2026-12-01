@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: "com.pshycodr.sumdash",
+  appId: "site.aroy.sumdash",
   appName: "Sumdash",
   webDir: "dist",
   plugins: {

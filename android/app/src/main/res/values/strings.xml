@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Sumdash</string>
     <string name="title_activity_main">Sumdash</string>
-    <string name="package_name">com.pshycodr.sumdash</string>
-    <string name="custom_url_scheme">com.pshycodr.sumdash</string>
+    <string name="package_name">site.aroy.sumdash</string>
+    <string name="custom_url_scheme">site.aroy.sumdash</string>
 </resources>
