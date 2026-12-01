@@ -564,6 +564,82 @@ async function runStep5Check(page, baseUrl) {
   return results;
 }
 
+async function runStep6Check(page, baseUrl) {
+  const results = [];
+  const sqUrl = `file://${path.join(ROOT, "design/squared.html")}`;
+
+  for (const vp of VIEWPORTS) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    for (const theme of ["light", "dark"]) {
+      await page.goto(`${sqUrl}?state=stats${theme === "dark" ? "&theme=dark" : ""}`, {
+        waitUntil: "load",
+      });
+      await page.waitForTimeout(150);
+      const refStats = await page.evaluate(() => {
+        const fig = document.querySelector(".sq .figures");
+        const cal = document.querySelector(".sq .calendar");
+        return {
+          figHeight: fig ? Math.round(fig.getBoundingClientRect().height) : 0,
+          calCount: cal ? cal.querySelectorAll("button").length : 0,
+        };
+      });
+
+      // Empty profile on 412x915 light
+      if (vp.name === "412x915" && theme === "light") {
+        await page.goto(baseUrl);
+        await page.evaluate(() => {
+          localStorage.setItem("CapacitorStorage.sumdash.onboardingDone", "true");
+        });
+        await page.reload({ waitUntil: "networkidle" });
+        await page.locator('[data-id="tab-stats"]').click();
+        await page.waitForSelector(".sq .blank");
+        await page.waitForTimeout(250);
+        const errs = await checkInvariants(page, { checkSquaredFonts: true });
+        const file = path.join(OUT_DIR, `stats-empty-${vp.name}-${theme}.png`);
+        await page.screenshot({ path: file });
+        results.push({ state: `stats-empty-${vp.name}-${theme}`, file, errs });
+      }
+
+      // Seeded profile
+      await page.goto(baseUrl);
+      await seedFixtureData(page);
+      await page.evaluate((t) => {
+        localStorage.setItem("CapacitorStorage.sumdash.theme", t);
+      }, theme);
+      await page.reload({ waitUntil: "networkidle" });
+      await dismissRecoveryIfOpen(page);
+
+      await page.locator('[data-id="tab-stats"]').click();
+      await page.waitForSelector(".sq .calendar button");
+      await page.waitForTimeout(350);
+
+      // Tap a calendar square
+      await page.locator(".sq .calendar button").last().click();
+      await page.waitForSelector(".sq .daynote");
+
+      const errs = await checkInvariants(page, { checkSquaredFonts: true });
+      const appStats = await page.evaluate(() => {
+        const fig = document.querySelector(".sq .figures");
+        const cal = document.querySelector(".sq .calendar");
+        return {
+          figHeight: fig ? Math.round(fig.getBoundingClientRect().height) : 0,
+          calCount: cal ? cal.querySelectorAll("button").length : 0,
+        };
+      });
+      if (Math.abs(appStats.figHeight - refStats.figHeight) > 2) {
+        errs.push(`figHeight diff: app=${appStats.figHeight} ref=${refStats.figHeight}`);
+      }
+      if (appStats.calCount !== 84) {
+        errs.push(`calCount expected 84, got ${appStats.calCount}`);
+      }
+      const file = path.join(OUT_DIR, `stats-${vp.name}-${theme}.png`);
+      await page.screenshot({ path: file });
+      results.push({ state: `stats-${vp.name}-${theme}`, file, errs });
+    }
+  }
+  return results;
+}
+
 async function runStep2Check(page, baseUrl) {
   const results = [];
   const sqUrl = `file://${path.join(ROOT, "design/squared.html")}`;
@@ -700,6 +776,14 @@ async function main() {
     } else if (STEP === 5) {
       const results = await runStep5Check(page, baseUrl);
       console.log(JSON.stringify({ step: 5, consoleErrors, externalRequests, results }, null, 2));
+      const failed =
+        consoleErrors.length > 0 ||
+        externalRequests.length > 0 ||
+        results.some((r) => r.errs.length > 0);
+      if (failed) process.exitCode = 1;
+    } else if (STEP === 6) {
+      const results = await runStep6Check(page, baseUrl);
+      console.log(JSON.stringify({ step: 6, consoleErrors, externalRequests, results }, null, 2));
       const failed =
         consoleErrors.length > 0 ||
         externalRequests.length > 0 ||
