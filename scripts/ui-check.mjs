@@ -703,6 +703,51 @@ async function runStep7Check(page, baseUrl) {
   return results;
 }
 
+async function runStep8Check(page, baseUrl) {
+  const results = [];
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
+  for (const vp of VIEWPORTS) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.goto(baseUrl);
+    await seedFixtureData(page);
+    await page.reload({ waitUntil: "networkidle" });
+    await dismissRecoveryIfOpen(page);
+
+    // Home under reduced motion
+    const errsHome = await checkInvariants(page, { checkSquaredFonts: true });
+    const homeFile = path.join(OUT_DIR, `reduced-home-${vp.name}.png`);
+    await page.screenshot({ path: homeFile });
+    results.push({ state: `reduced-home-${vp.name}`, file: homeFile, errs: errsHome });
+
+    // Settings under reduced motion — verify HoldButton keeps 1.2s fill transition
+    await page.locator('[data-id="tab-settings"]').click();
+    await page.waitForSelector(".sq .erase");
+    const errsSet = await checkInvariants(page, { checkSquaredFonts: true });
+    const motionCheck = await page.evaluate(() => {
+      const btn = document.querySelector(".sq .erase");
+      if (!btn) return { animDur: "", eraseHoldDur: "" };
+      btn.setAttribute("data-holding", "");
+      const bar = btn.querySelector("i");
+      const animDur = getComputedStyle(document.querySelector(".sq .scroll")).animationDuration;
+      const eraseHoldDur = bar ? getComputedStyle(bar).transitionDuration : "";
+      btn.removeAttribute("data-holding");
+      return { animDur, eraseHoldDur };
+    });
+    if (motionCheck.eraseHoldDur !== "1.2s") {
+      errsSet.push(
+        `Expected eraseHoldDur=1.2s under reduced-motion, got ${motionCheck.eraseHoldDur}`,
+      );
+    }
+    const setFile = path.join(OUT_DIR, `reduced-settings-${vp.name}.png`);
+    await page.screenshot({ path: setFile });
+    results.push({ state: `reduced-settings-${vp.name}`, file: setFile, errs: errsSet });
+  }
+
+  await page.emulateMedia({ reducedMotion: null });
+  return results;
+}
+
 async function runStep2Check(page, baseUrl) {
   const results = [];
   const sqUrl = `file://${path.join(ROOT, "design/squared.html")}`;
@@ -855,6 +900,14 @@ async function main() {
     } else if (STEP === 7) {
       const results = await runStep7Check(page, baseUrl);
       console.log(JSON.stringify({ step: 7, consoleErrors, externalRequests, results }, null, 2));
+      const failed =
+        consoleErrors.length > 0 ||
+        externalRequests.length > 0 ||
+        results.some((r) => r.errs.length > 0);
+      if (failed) process.exitCode = 1;
+    } else if (STEP === 8) {
+      const results = await runStep8Check(page, baseUrl);
+      console.log(JSON.stringify({ step: 8, consoleErrors, externalRequests, results }, null, 2));
       const failed =
         consoleErrors.length > 0 ||
         externalRequests.length > 0 ||
