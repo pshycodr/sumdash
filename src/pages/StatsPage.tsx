@@ -1,7 +1,9 @@
+import { ArrowRight } from "@phosphor-icons/react";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { SqShell } from "@/components/squared/SqShell";
 import { type AttemptRecord, db, getLocalDateString, type SessionRecord } from "@/db";
+import { computeTableFacts, computeWeeklyMedians } from "@/db/facts";
 import {
   buildHeatmap,
   computeCategoryLevelStats,
@@ -9,6 +11,7 @@ import {
   type HeatmapDay,
 } from "@/db/stats";
 import { type CategoryId, getCategoryMeta } from "@/engine";
+import { useActiveSessionStore } from "@/stores/session";
 import { useSettingsStore } from "@/stores/settings";
 
 function formatSec(ms: number): string {
@@ -25,6 +28,7 @@ function intensityLevel(answeredCount: number, dailyGoal: number): "1" | "2" | "
 export function StatsPage() {
   const navigate = useNavigate();
   const dailyGoal = useSettingsStore((s) => s.dailyGoal);
+  const startWeakDrill = useActiveSessionStore((s) => s.startWeakDrill);
 
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
@@ -62,6 +66,17 @@ export function StatsPage() {
   const streaks = computeStreaks(attempts, dailyGoal, today);
   const heatmap = buildHeatmap(attempts, dailyGoal, today, 84);
   const catLevelStats = computeCategoryLevelStats(sessions, attempts);
+  const { weakFacts } = computeTableFacts(attempts);
+  const weeklyMedians = computeWeeklyMedians(attempts, today, 12);
+  const activeWeeks = weeklyMedians.filter((w) => w.medianMs !== null);
+  const maxWeekMs = Math.max(2000, ...activeWeeks.map((w) => w.medianMs ?? 0));
+  const chartPath = activeWeeks
+    .map((w, idx) => {
+      const x = 36 + (w.weekIndex / 11) * 268;
+      const y = 92 - ((w.medianMs ?? 0) / maxWeekMs) * 74;
+      return `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
 
   const totalAnswered = attempts.filter((a) => a.result !== "skipped").length;
   const totalCorrect = attempts.filter((a) => a.result === "correct").length;
@@ -212,30 +227,96 @@ export function StatsPage() {
             </button>
           </div>
         ) : (
-          catLevelStats.length > 0 && (
-            <>
-              <h2 className="h2">By subject and level</h2>
-              <ul className="rows rows--levels">
-                {catLevelStats.map((row) => {
-                  const meta = getCategoryMeta(row.category);
-                  const lvlLabel = meta.levels[row.level - 1]?.label ?? `L${row.level}`;
-                  return (
-                    <li key={`${row.category}:${row.level}`}>
-                      <div>
-                        <strong>{meta.name}</strong>
-                        <small>
-                          {lvlLabel} · {row.total} sums
-                        </small>
-                      </div>
+          <>
+            {activeWeeks.length > 0 && (
+              <>
+                <h2 className="h2">12-week median speed</h2>
+                <svg className="chart" viewBox="0 0 320 110" aria-label="12-week median speed">
+                  <line x1="36" y1="18" x2="304" y2="18" />
+                  <line x1="36" y1="55" x2="304" y2="55" />
+                  <line x1="36" y1="92" x2="304" y2="92" />
+                  <text x="30" y="22">
+                    {formatSec(maxWeekMs)}
+                  </text>
+                  <text x="30" y="59">
+                    {formatSec(Math.round(maxWeekMs / 2))}
+                  </text>
+                  <text x="30" y="96">
+                    0s
+                  </text>
+                  {activeWeeks.length > 1 && <path d={chartPath} pathLength={1} />}
+                  {activeWeeks.map((w, idx) => {
+                    const x = 36 + (w.weekIndex / 11) * 268;
+                    const y = 92 - ((w.medianMs ?? 0) / maxWeekMs) * 74;
+                    return (
+                      <circle
+                        key={w.weekStart}
+                        cx={x}
+                        cy={y}
+                        r={4.5}
+                        style={{ "--i": idx } as CSSProperties}
+                      />
+                    );
+                  })}
+                </svg>
+              </>
+            )}
+
+            {weakFacts.length > 0 && (
+              <>
+                <h2 className="h2">Weak facts</h2>
+                <ul className="rows rows--weak">
+                  {weakFacts.map((wf) => (
+                    <li key={wf.key}>
                       <span className="hand">
-                        {formatSec(row.medianTimeMs)} · <b>{Math.round(row.accuracy * 100)}%</b>
+                        {wf.a} × {wf.b}
                       </span>
+                      <b className="hand">
+                        {wf.medianMs !== null ? formatSec(wf.medianMs) : `${wf.wrongCount} wrong`}
+                      </b>
                     </li>
-                  );
-                })}
-              </ul>
-            </>
-          )
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    void startWeakDrill(weakFacts.map((w) => w.problemId)).then((id) =>
+                      navigate(`/play/${id}`),
+                    );
+                  }}
+                >
+                  <span>Practise weak sums (3×)</span>
+                  <ArrowRight size={20} weight="bold" />
+                </button>
+              </>
+            )}
+
+            {catLevelStats.length > 0 && (
+              <>
+                <h2 className="h2">By subject and level</h2>
+                <ul className="rows rows--levels">
+                  {catLevelStats.map((row) => {
+                    const meta = getCategoryMeta(row.category);
+                    const lvlLabel = meta.levels[row.level - 1]?.label ?? `L${row.level}`;
+                    return (
+                      <li key={`${row.category}:${row.level}`}>
+                        <div>
+                          <strong>{meta.name}</strong>
+                          <small>
+                            {lvlLabel} · {row.total} sums
+                          </small>
+                        </div>
+                        <span className="hand">
+                          {formatSec(row.medianTimeMs)} · <b>{Math.round(row.accuracy * 100)}%</b>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </>
         )}
       </div>
     </SqShell>

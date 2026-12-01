@@ -11,6 +11,7 @@ import { SqSheetOptions } from "@/components/squared/SqSheetOptions";
 import { type FactStat, SqTableGrid } from "@/components/squared/SqTableGrid";
 import { Tally } from "@/components/squared/Tally";
 import { abandonSession, db, getActiveSession, getLocalDateString, type SessionRecord } from "@/db";
+import { computeTableFacts } from "@/db/facts";
 import { computeStreaks } from "@/db/stats";
 import { type CategoryId, getCategoryMeta } from "@/engine";
 import { useActiveSessionStore } from "@/stores/session";
@@ -62,35 +63,8 @@ export function HomePage() {
       setStreak(streaks.currentStreak);
       setTodayCount(streaks.todayAnswered);
 
-      const grouped = new Map<string, { times: number[]; wrong: number }>();
-      for (const a of allAttempts) {
-        if (!a.problemId.startsWith("tables:")) continue;
-        const gen = a.problemId.split(":")[2] ?? "";
-        const key = gen.replace("tables-", "");
-        if (!key.includes("x")) continue;
-        const cur = grouped.get(key) ?? { times: [], wrong: 0 };
-        if (a.result === "correct") cur.times.push(a.timeMs);
-        else if (a.result === "wrong" || a.result === "timeout") cur.wrong += 1;
-        grouped.set(key, cur);
-      }
-      const nextMap = new Map<string, FactStat>();
-      for (const [key, g] of grouped) {
-        const sorted = [...g.times].sort((x, y) => x - y);
-        const med = sorted.length > 0 ? sorted[Math.floor(sorted.length / 2)]! : null;
-        const total = g.times.length + g.wrong;
-        const levelVal: FactStat["level"] =
-          total === 0
-            ? "none"
-            : med === null || med > 4500
-              ? "1"
-              : med > 2800
-                ? "2"
-                : med > 1600
-                  ? "3"
-                  : "4";
-        nextMap.set(key, { level: levelVal, medianMs: med });
-      }
-      setFactStats(nextMap);
+      const { factMap } = computeTableFacts(allAttempts);
+      setFactStats(factMap);
 
       if (activeSession) {
         setInterrupted({

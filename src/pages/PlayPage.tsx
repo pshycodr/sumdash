@@ -1,7 +1,7 @@
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { ArrowRight, Pause, Play, X } from "@phosphor-icons/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { showMath } from "@/components/squared/display";
 import {
@@ -28,6 +28,7 @@ import {
   type Problem,
   type ProblemInput,
 } from "@/engine";
+import { getWorkedSteps } from "@/engine/steps";
 import { useAndroidBack } from "@/platform/backHandler";
 import { triggerHaptic } from "@/platform/haptics";
 import { keepScreenAwake } from "@/platform/keepAwake";
@@ -46,6 +47,7 @@ export function PlayPage() {
 
   const haptics = useSettingsStore((s) => s.haptics);
   const autoAdvance = useSettingsStore((s) => s.autoAdvance);
+  const instantCheck = useSettingsStore((s) => s.instantCheck);
 
   const [index, setIndex] = useState(0);
   const [fieldA, setFieldA] = useState("");
@@ -199,14 +201,62 @@ export function PlayPage() {
     );
   }
 
+  const commitOutcome = async (
+    outcome: "correct" | "wrong",
+    userInput: string,
+    reason?: string,
+  ) => {
+    if (!sessionId) return;
+    const timeMs = Math.round(questionActiveMsRef.current);
+    const expectedDisplay = formatAnswer(currentProblem.answer);
+    await saveAttempt({
+      id: crypto.randomUUID(),
+      sessionId,
+      problemId: currentProblem.id,
+      problemType: currentProblem.problemType,
+      prompt: currentProblem.prompt,
+      expectedDisplay,
+      userInput,
+      result: outcome,
+      timeMs,
+      answeredAt: Date.now(),
+      localDate: getLocalDateString(),
+    });
+
+    void triggerHaptic(outcome, haptics);
+    const nextCombo = outcome === "correct" ? combo + 1 : 0;
+    setCombo(nextCombo);
+    setMarks((prev) => ({ ...prev, [index]: outcome }));
+    const cheer =
+      outcome === "correct"
+        ? nextCombo >= 5
+          ? `${nextCombo}× Streak!`
+          : CHEER_MESSAGES[index % CHEER_MESSAGES.length]
+        : undefined;
+    setFeedback({
+      kind: outcome,
+      reason,
+      cheer,
+      expectedDisplay,
+    });
+  };
+
   const handleKey = (key: string) => {
     if (feedback !== null || paused) return;
     setUnreadableMsg(null);
     void triggerHaptic("tap", haptics);
     if (isTwoField && activeField === "b") {
       setFieldB((prev) => prev + key);
-    } else {
-      setFieldA((prev) => prev + key);
+      return;
+    }
+    const nextVal = fieldA + key;
+    setFieldA(nextVal);
+
+    if (instantCheck && currentProblem.answer.kind === "number") {
+      const checkRes = checkDetailed(currentProblem, { kind: "text", value: nextVal });
+      if (checkRes.outcome === "correct") {
+        void commitOutcome("correct", nextVal);
+      }
     }
   };
 
@@ -238,45 +288,14 @@ export function PlayPage() {
       return;
     }
 
-    const timeMs = Math.round(questionActiveMsRef.current);
-    const expectedDisplay = formatAnswer(currentProblem.answer);
     const userInput = isTwoField
       ? currentProblem.answer.kind === "pair"
         ? `x = ${fieldA}, y = ${fieldB}`
         : `p = ${fieldA}, q = ${fieldB}`
       : fieldA;
 
-    await saveAttempt({
-      id: crypto.randomUUID(),
-      sessionId,
-      problemId: currentProblem.id,
-      problemType: currentProblem.problemType,
-      prompt: currentProblem.prompt,
-      expectedDisplay,
-      userInput,
-      result: result.outcome,
-      timeMs,
-      answeredAt: Date.now(),
-      localDate: getLocalDateString(),
-    });
-
     const outcome: "correct" | "wrong" = result.outcome;
-    void triggerHaptic(outcome, haptics);
-    const nextCombo = outcome === "correct" ? combo + 1 : 0;
-    setCombo(nextCombo);
-    setMarks((prev) => ({ ...prev, [index]: outcome }));
-    const cheer =
-      outcome === "correct"
-        ? nextCombo >= 5
-          ? `${nextCombo}× Streak!`
-          : CHEER_MESSAGES[index % CHEER_MESSAGES.length]
-        : undefined;
-    setFeedback({
-      kind: outcome,
-      reason: result.reason,
-      cheer,
-      expectedDisplay,
-    });
+    await commitOutcome(outcome, userInput, result.reason);
   };
 
   const handleSkip = async () => {
@@ -427,6 +446,15 @@ export function PlayPage() {
                 <PenRing />
                 <span>{expectedText}</span>
               </div>
+              {getWorkedSteps(currentProblem).length > 0 && (
+                <p className="hand">
+                  {getWorkedSteps(currentProblem).map((line, i) => (
+                    <span key={i} style={{ "--i": i } as CSSProperties}>
+                      {showMath(line)}
+                    </span>
+                  ))}
+                </p>
+              )}
             </div>
           ) : feedback === null ? (
             <div className="clock hand" data-low={isLow ? "" : undefined}>

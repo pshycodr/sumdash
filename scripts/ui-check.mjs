@@ -748,6 +748,46 @@ async function runStep8Check(page, baseUrl) {
   return results;
 }
 
+async function runStep9Check(page, baseUrl) {
+  const results = [];
+  for (const vp of VIEWPORTS) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.goto(baseUrl);
+    await seedFixtureData(page);
+    await page.evaluate(() => {
+      localStorage.setItem("CapacitorStorage.sumdash.theme", "light");
+      localStorage.setItem("CapacitorStorage.sumdash.instantCheck", "true");
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    await dismissRecoveryIfOpen(page);
+
+    // 1. Check 12-week SVG chart on Progress
+    await page.locator('[data-id="tab-stats"]').click();
+    await page.waitForSelector(".sq .chart");
+    await page.waitForTimeout(300);
+    const errsStats = await checkInvariants(page, { checkSquaredFonts: true });
+    const statsFile = path.join(OUT_DIR, `stats-chart-${vp.name}.png`);
+    await page.screenshot({ path: statsFile });
+    results.push({ state: `stats-chart-${vp.name}`, file: statsFile, errs: errsStats });
+
+    // 2. Check worked steps on wrong answer in Play
+    await page.locator('[data-id="tab-home"]').click();
+    await page.getByRole("button", { name: /Start sheet/i }).click();
+    await page.waitForSelector(".sq .play");
+    await page.locator(".sq .pad button", { hasText: /^9$/ }).click();
+    await page.locator(".sq .pad button", { hasText: /^9$/ }).click();
+    await page.locator(".sq .pad button", { hasText: /^9$/ }).click();
+    await page.getByRole("button", { name: "Submit" }).click();
+    await page.waitForSelector(".sq .fix p span");
+    await page.waitForTimeout(300);
+    const errsPlay = await checkInvariants(page, { checkSquaredFonts: true });
+    const playFile = path.join(OUT_DIR, `play-steps-${vp.name}.png`);
+    await page.screenshot({ path: playFile });
+    results.push({ state: `play-steps-${vp.name}`, file: playFile, errs: errsPlay });
+  }
+  return results;
+}
+
 async function runStep2Check(page, baseUrl) {
   const results = [];
   const sqUrl = `file://${path.join(ROOT, "design/squared.html")}`;
@@ -908,6 +948,14 @@ async function main() {
     } else if (STEP === 8) {
       const results = await runStep8Check(page, baseUrl);
       console.log(JSON.stringify({ step: 8, consoleErrors, externalRequests, results }, null, 2));
+      const failed =
+        consoleErrors.length > 0 ||
+        externalRequests.length > 0 ||
+        results.some((r) => r.errs.length > 0);
+      if (failed) process.exitCode = 1;
+    } else if (STEP === 9) {
+      const results = await runStep9Check(page, baseUrl);
+      console.log(JSON.stringify({ step: 9, consoleErrors, externalRequests, results }, null, 2));
       const failed =
         consoleErrors.length > 0 ||
         externalRequests.length > 0 ||
