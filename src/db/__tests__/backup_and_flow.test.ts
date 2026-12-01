@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import v1Backup from "./fixtures/v1-backup.json";
 import {
   abandonSession,
   createSession,
@@ -86,5 +87,13 @@ describe("Database persistence, crash recovery, and backup", () => {
     expect(imported.attemptsCount).toBe(1);
     expect((await db.sessions.get("sess-1"))?.category).toBe("algebra");
     expect((await db.attempts.get("att-1"))?.userInput).toBe("3");
+  });
+
+  it("imports a v1 backup fixture from main without losing data", async () => {
+    const imported = await importDatabaseBackup(JSON.stringify(v1Backup));
+    expect(imported.sessionsCount).toBe(2);
+    expect(imported.attemptsCount).toBe(5);
+    expect((await db.sessions.get("v1-sess-tables"))?.status).toBe("completed");
+    expect((await db.attempts.get("v1-att-4"))?.userInput).toBe("x = 5, y = 4");
   });
 });

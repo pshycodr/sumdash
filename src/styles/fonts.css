@@ -1,0 +1,19 @@
+/* Both fonts use the SIL Open Font License. Bundle them so the app stays offline. */
+@font-face {
+  font-family: "Kalam";
+  src: url("../fonts/kalam-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "Kalam";
+  src: url("../fonts/kalam-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("../fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: block;
+}
