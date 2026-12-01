@@ -144,7 +144,10 @@ async function runStep1Smoke(page, baseUrl) {
     {
       name: "setup-tables",
       action: async () => {
-        await page.getByText("Tables").first().click();
+        await page
+          .getByRole("button", { name: /Tables/i })
+          .last()
+          .click();
       },
     },
     {
@@ -183,6 +186,187 @@ async function runStep1Smoke(page, baseUrl) {
     report.push({ state: s.name, file, errs });
   }
   return report;
+}
+
+async function measurePlayMetrics(page) {
+  return page.evaluate(() => {
+    const q = document.querySelector(".sq .question");
+    const pad = document.querySelector(".sq .pad");
+    const padBtn = document.querySelector(".sq .pad button");
+    const bar = document.querySelector(".sq .bar");
+    const ans = document.querySelector(".sq .answer");
+    const extra = document.querySelector(".sq .pad-extra");
+    return {
+      barHeight: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+      qFont: q ? getComputedStyle(q).fontFamily : "",
+      qSize: q ? getComputedStyle(q).fontSize : "",
+      qColor: q ? getComputedStyle(q).color : "",
+      ansHeight: ans ? Math.round(ans.getBoundingClientRect().height) : 0,
+      padHeight: pad ? Math.round(pad.getBoundingClientRect().height) : 0,
+      padTop: pad ? Math.round(pad.getBoundingClientRect().top) : 0,
+      padBtnBg: padBtn ? getComputedStyle(padBtn).backgroundColor : "",
+      extraCount: extra ? document.querySelectorAll(".sq .pad-extra").length : 0,
+    };
+  });
+}
+
+async function dismissRecoveryIfOpen(page) {
+  await page.waitForTimeout(150);
+  const discardBtn = page.getByRole("button", { name: "Discard" });
+  if (await discardBtn.isVisible().catch(() => false)) {
+    await discardBtn.click();
+    await page.waitForTimeout(150);
+  }
+}
+
+async function runStep3Check(page, baseUrl) {
+  const results = [];
+  const refUrlBase = `file://${ROOT}/design/squared.html`;
+
+  for (const vp of VIEWPORTS) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    for (const theme of ["light", "dark"]) {
+      // Reference metrics for question
+      await page.goto(`${refUrlBase}?state=question${theme === "dark" ? "&theme=dark" : ""}`, {
+        waitUntil: "load",
+      });
+      await page.waitForTimeout(100);
+      const refQ = await measurePlayMetrics(page);
+
+      // Start Tables session via real taps
+      await page.goto(baseUrl);
+      await seedFixtureData(page);
+      await page.evaluate((t) => {
+        localStorage.setItem("CapacitorStorage.sumdash.theme", t);
+        localStorage.setItem("CapacitorStorage.sumdash.autoAdvance", "false");
+      }, theme);
+      await page.reload({ waitUntil: "networkidle" });
+      await dismissRecoveryIfOpen(page);
+
+      await page
+        .getByRole("button", { name: /Tables/i })
+        .last()
+        .click();
+      await page.getByRole("button", { name: /Start Practice/i }).click();
+      await page.waitForSelector(".sq .play");
+      await page.waitForTimeout(250);
+
+      // 1. question (number keypad)
+      {
+        const errs = await checkInvariants(page, { checkSquaredFonts: true });
+        const appQ = await measurePlayMetrics(page);
+        if (Math.abs(appQ.padHeight - refQ.padHeight) > 2) {
+          errs.push(`padHeight diff: app=${appQ.padHeight} ref=${refQ.padHeight}`);
+        }
+        if (Math.abs(appQ.padTop - refQ.padTop) > 2) {
+          errs.push(`padTop diff: app=${appQ.padTop} ref=${refQ.padTop}`);
+        }
+        if (appQ.padBtnBg !== refQ.padBtnBg) {
+          errs.push(`padBtnBg diff: app=${appQ.padBtnBg} ref=${refQ.padBtnBg}`);
+        }
+        if (appQ.qColor !== refQ.qColor) {
+          errs.push(`qColor diff: app=${appQ.qColor} ref=${refQ.qColor}`);
+        }
+        const file = path.join(OUT_DIR, `play-number-${vp.name}-${theme}.png`);
+        await page.screenshot({ path: file });
+        results.push({ state: `play-number-${vp.name}-${theme}`, file, errs });
+      }
+
+      // 2. unreadable + wrong + paused + end (only on 412x915 or both)
+      await page.getByRole("button", { name: "Submit" }).click();
+      await page.waitForSelector(".sq .unread");
+      {
+        const errs = await checkInvariants(page, { checkSquaredFonts: true });
+        const file = path.join(OUT_DIR, `play-unread-${vp.name}-${theme}.png`);
+        await page.screenshot({ path: file });
+        results.push({ state: `play-unread-${vp.name}-${theme}`, file, errs });
+      }
+
+      await page.locator(".sq .pad button", { hasText: /^9$/ }).click();
+      await page.locator(".sq .pad button", { hasText: /^9$/ }).click();
+      await page.locator(".sq .pad button", { hasText: /^9$/ }).click();
+      await page.getByRole("button", { name: "Submit" }).click();
+      await page.waitForSelector(".sq .fix");
+      {
+        const errs = await checkInvariants(page, { checkSquaredFonts: true });
+        const file = path.join(OUT_DIR, `play-wrong-${vp.name}-${theme}.png`);
+        await page.screenshot({ path: file });
+        results.push({ state: `play-wrong-${vp.name}-${theme}`, file, errs });
+      }
+
+      await page.getByRole("button", { name: "Pause" }).click();
+      await page.waitForSelector(".sq .cover[data-on]");
+      await page.waitForTimeout(260);
+      {
+        const errs = await checkInvariants(page, { checkSquaredFonts: true });
+        const file = path.join(OUT_DIR, `play-paused-${vp.name}-${theme}.png`);
+        await page.screenshot({ path: file });
+        results.push({ state: `play-paused-${vp.name}-${theme}`, file, errs });
+      }
+      await page.getByRole("button", { name: "End this sheet" }).click();
+      await page.waitForTimeout(150);
+      {
+        const errs = await checkInvariants(page, { checkSquaredFonts: true });
+        const file = path.join(OUT_DIR, `play-end-${vp.name}-${theme}.png`);
+        await page.screenshot({ path: file });
+        results.push({ state: `play-end-${vp.name}-${theme}`, file, errs });
+      }
+      await page.locator(".sq .cover .btn").click();
+      await page.waitForTimeout(200);
+
+      // 3. Algebra keypads: start Algebra Level 4 "Up to this level" + Endless to capture expression, inequality, roots, pair, completeSquare
+      if (vp.name === "412x915") {
+        const seen = new Set();
+        await page.goto(baseUrl);
+        await dismissRecoveryIfOpen(page);
+        await page
+          .getByRole("button", { name: /Algebra/i })
+          .last()
+          .waitFor();
+        await page
+          .getByRole("button", { name: /Algebra/i })
+          .last()
+          .click();
+        await page.getByRole("button", { name: /Start Practice/i }).waitFor();
+        await page.getByText(/Tough/i).first().click();
+        await page
+          .getByText(/Up to this level/i)
+          .first()
+          .click();
+        await page
+          .getByText(/Endless/i)
+          .first()
+          .click();
+        await page.getByRole("button", { name: /Start Practice/i }).click();
+        await page.waitForSelector(".sq .play");
+
+        for (let step = 0; step < 80 && seen.size < 5; step++) {
+          const kind = await page.evaluate(() => {
+            if (document.querySelector('[aria-label="Squared"]')) return "expression";
+            if (document.querySelector('[aria-label="Greater than"]')) return "inequality";
+            if (document.querySelector('[aria-label="Plus or minus"]')) return "roots";
+            const pairLabels = [...document.querySelectorAll(".sq .field em")].map((e) =>
+              e.textContent?.trim(),
+            );
+            if (pairLabels.includes("p =")) return "square";
+            if (pairLabels.includes("x =")) return "pair";
+            return "number";
+          });
+          if (kind !== "number" && !seen.has(kind)) {
+            seen.add(kind);
+            await page.waitForTimeout(450);
+            const errs = await checkInvariants(page, { checkSquaredFonts: true });
+            const file = path.join(OUT_DIR, `play-${kind}-${vp.name}-${theme}.png`);
+            await page.screenshot({ path: file });
+            results.push({ state: `play-${kind}-${vp.name}-${theme}`, file, errs });
+          }
+          await page.getByRole("button", { name: /Skip/i }).click();
+          await page.waitForTimeout(30);
+        }
+      }
+    }
+  }
+  return results;
 }
 
 async function runStep2Check(page, baseUrl) {
@@ -297,6 +481,14 @@ async function main() {
     } else if (STEP === 2) {
       const results = await runStep2Check(page, baseUrl);
       console.log(JSON.stringify({ step: 2, consoleErrors, externalRequests, results }, null, 2));
+      const failed =
+        consoleErrors.length > 0 ||
+        externalRequests.length > 0 ||
+        results.some((r) => r.errs.length > 0);
+      if (failed) process.exitCode = 1;
+    } else if (STEP === 3) {
+      const results = await runStep3Check(page, baseUrl);
+      console.log(JSON.stringify({ step: 3, consoleErrors, externalRequests, results }, null, 2));
       const failed =
         consoleErrors.length > 0 ||
         externalRequests.length > 0 ||

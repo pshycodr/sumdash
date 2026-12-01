@@ -14,10 +14,14 @@ export function SqShell({
   children,
   hideNav = false,
   enter = false,
+  pageClassName,
+  dataPad = false,
 }: {
   children: ReactNode;
   hideNav?: boolean;
   enter?: boolean;
+  pageClassName?: string;
+  dataPad?: boolean;
 }) {
   const theme = useSettingsStore((s) => s.theme);
   const location = useLocation();
@@ -40,7 +44,10 @@ export function SqShell({
         className="screen"
         data-enter={enter ? "" : undefined}
       >
-        <div className="page">
+        <div
+          className={pageClassName ? `page ${pageClassName}` : "page"}
+          data-pad={dataPad ? "" : undefined}
+        >
           {children}
           {!hideNav && <SqNav />}
         </div>
