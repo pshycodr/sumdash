@@ -1,6 +1,6 @@
 import { ArrowLeft, Play } from "lucide-react";
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,9 +19,9 @@ const TIME_LIMITS: Array<{ label: string; value: number | null }> = [
 ];
 
 export function SetupPage() {
-  const { categoryId } = useParams<{ categoryId: CategoryId }>();
+  const { categoryId } = useParams({ from: "/setup/$categoryId" });
   const navigate = useNavigate();
-  const meta = getCategoryMeta((categoryId ?? "tables") as CategoryId);
+  const meta = getCategoryMeta(categoryId as CategoryId);
 
   const lastConfig = useSettingsStore((s) => s.lastConfig);
   const setLastConfig = useSettingsStore((s) => s.setLastConfig);
@@ -63,7 +63,7 @@ export function SetupPage() {
     };
     setLastConfig(config);
     const sessionId = await startNewSession(config);
-    navigate(`/play/${sessionId}`, { replace: true });
+    void navigate({ to: "/play/$sessionId", params: { sessionId }, replace: true });
   };
 
   return (
@@ -76,7 +76,7 @@ export function SetupPage() {
             size="icon"
             aria-label="Back to home"
             className="size-12"
-            onClick={() => navigate("/")}
+            onClick={() => void navigate({ to: "/" })}
           >
             <ArrowLeft className="size-5" />
           </Button>

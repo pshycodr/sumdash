@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, ShareNetwork, X } from "@phosphor-icons/react";
 import { type CSSProperties, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Choice } from "@/components/squared/Choice";
 import { showMath } from "@/components/squared/display";
@@ -23,7 +23,7 @@ import type { SessionConfig } from "@/stores/settings";
 type SheetFilter = "all" | "mistakes";
 
 export function ReportPage() {
-  const { sessionId } = useParams<{ sessionId: string }>();
+  const { sessionId } = useParams({ from: "/report/$sessionId" });
   const navigate = useNavigate();
   const startNewSession = useActiveSessionStore((s) => s.startNewSession);
   const startReviewSession = useActiveSessionStore((s) => s.startReviewSession);
@@ -67,7 +67,7 @@ export function ReportPage() {
         <SqMissingSession
           title="Sheet not found"
           description="This marked sheet is no longer saved on this device."
-          onBack={() => navigate("/")}
+          onBack={() => void navigate({ to: "/" })}
         />
       </SqShell>
     );
@@ -96,14 +96,14 @@ export function ReportPage() {
       timeLimitMs: session.timeLimitMs,
     };
     const id = await startNewSession(config);
-    navigate(`/play/${id}`, { replace: true });
+    void navigate({ to: "/play/$sessionId", params: { sessionId: id }, replace: true });
   };
 
   const handleReviewMistakes = async () => {
     if (report.wrongAttempts.length === 0) return;
     const ids = report.wrongAttempts.map((a) => a.problemId);
     const id = await startReviewSession(session, ids);
-    navigate(`/play/${id}`, { replace: true });
+    void navigate({ to: "/play/$sessionId", params: { sessionId: id }, replace: true });
   };
 
   const handleShare = async () => {
@@ -125,7 +125,7 @@ export function ReportPage() {
           type="button"
           className="square"
           aria-label="Back to Practise"
-          onClick={() => navigate("/")}
+          onClick={() => void navigate({ to: "/" })}
         >
           <ArrowLeft size={20} weight="bold" />
         </button>

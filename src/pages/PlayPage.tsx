@@ -2,7 +2,7 @@ import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { ArrowRight, Pause, Play, X } from "@phosphor-icons/react";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { showMath } from "@/components/squared/display";
 import {
   CHEER_MESSAGES,
@@ -38,7 +38,7 @@ import { useSettingsStore } from "@/stores/settings";
 type MarkKind = "correct" | "wrong" | "timeout" | "skipped";
 
 export function PlayPage() {
-  const { sessionId } = useParams<{ sessionId: string }>();
+  const { sessionId } = useParams({ from: "/play/$sessionId" });
   const navigate = useNavigate();
 
   const session = useActiveSessionStore((s) => s.session);
@@ -73,7 +73,7 @@ export function PlayPage() {
   const finishSession = useCallback(async () => {
     if (!sessionId) return;
     await completeSession(sessionId);
-    navigate(`/report/${sessionId}`, { replace: true });
+    void navigate({ to: "/report/$sessionId", params: { sessionId }, replace: true });
   }, [navigate, sessionId]);
 
   const advanceQuestion = useCallback(async () => {
@@ -196,7 +196,7 @@ export function PlayPage() {
   if (!session || !currentProblem) {
     return (
       <SqShell hideNav>
-        <SqMissingSession onBack={() => navigate("/")} />
+        <SqMissingSession onBack={() => void navigate({ to: "/" })} />
       </SqShell>
     );
   }

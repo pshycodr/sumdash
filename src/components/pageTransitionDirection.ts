@@ -1,5 +1,3 @@
-import type { NavigationType } from "react-router";
-
 export type TransitionDirection = "forward" | "back" | "tab" | "none";
 
 const TOP_LEVEL_TABS = new Set(["/", "/stats", "/settings"]);
@@ -17,7 +15,7 @@ export function isTopLevelTab(pathname: string): boolean {
 export function consumeTransitionDirection(
   fromPath: string,
   toPath: string,
-  navType: NavigationType,
+  isPop = false,
 ): TransitionDirection {
   const explicit = pendingDirection;
   pendingDirection = null;
@@ -32,5 +30,5 @@ export function consumeTransitionDirection(
   if (!fromTab && toTab) return "back";
   if (fromTab && !toTab) return "forward";
 
-  return navType === "POP" ? "back" : "forward";
+  return isPop ? "back" : "forward";
 }

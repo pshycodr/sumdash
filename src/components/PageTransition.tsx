@@ -1,14 +1,15 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Location, useLocation, useNavigationType } from "react-router";
+import { useLocation, useRouter } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { consumeTransitionDirection, type TransitionDirection } from "./pageTransitionDirection";
 
 const PUSH_EASE = "cubic-bezier(.3,.75,.1,1)";
 const PUSH_SHADOW = "-14px 0 30px rgb(0 0 0 / .28)";
 const VEIL_COLOR = "#050818";
 
-type LayerEntry = {
-  key: string;
-  location: Location;
+type PendingTransition = {
+  id: number;
+  dir: Exclude<TransitionDirection, "none">;
+  clone: HTMLElement;
 };
 
 function prefersReducedMotion(): boolean {
@@ -31,24 +32,29 @@ function clearLayerStyles(el: HTMLElement | null): void {
   el.style.opacity = "";
 }
 
-export function PageTransition({ children }: { children: (location: Location) => ReactNode }) {
-  const location = useLocation();
-  const navType = useNavigationType();
+function cloneWithScroll(source: HTMLElement): HTMLElement {
+  const clone = source.cloneNode(true) as HTMLElement;
+  const srcScrolls = source.querySelectorAll(".scroll");
+  const dstScrolls = clone.querySelectorAll(".scroll");
+  srcScrolls.forEach((s, idx) => {
+    const d = dstScrolls[idx];
+    if (d) d.scrollTop = s.scrollTop;
+  });
+  return clone;
+}
 
-  const [active, setActive] = useState<LayerEntry>(() => ({
-    key: location.pathname,
-    location,
-  }));
-  const [outgoing, setOutgoing] = useState<LayerEntry | null>(null);
-  const [direction, setDirection] = useState<TransitionDirection>("none");
+export function PageTransition({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = useLocation({ select: (l) => l.pathname });
 
   const activeRef = useRef<HTMLDivElement>(null);
   const outgoingRef = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
   const runningAnimsRef = useRef<Animation[]>([]);
+  const pendingRef = useRef<PendingTransition | null>(null);
   const transitionIdRef = useRef(0);
 
-  const cancelRunning = () => {
+  const cleanupTransition = () => {
     for (const anim of runningAnimsRef.current) {
       try {
         anim.cancel();
@@ -60,52 +66,62 @@ export function PageTransition({ children }: { children: (location: Location) =>
     clearLayerStyles(activeRef.current);
     clearLayerStyles(outgoingRef.current);
     clearLayerStyles(veilRef.current);
+    if (outgoingRef.current) {
+      outgoingRef.current.innerHTML = "";
+      outgoingRef.current.style.display = "none";
+    }
+    if (veilRef.current) {
+      veilRef.current.style.display = "none";
+    }
   };
 
   useEffect(() => {
-    if (location.pathname === active.key) {
-      if (location.key !== active.location.key || location.search !== active.location.search) {
-        setActive({ key: location.pathname, location });
+    return router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation, pathChanged }) => {
+      if (!pathChanged || !fromLocation || fromLocation.pathname === toLocation.pathname) return;
+
+      cleanupTransition();
+      const dir = consumeTransitionDirection(fromLocation.pathname, toLocation.pathname);
+      const activeEl = activeRef.current;
+
+      if (dir === "none" || prefersReducedMotion() || !canUseWaapi(activeEl)) {
+        pendingRef.current = null;
+        return;
       }
-      return;
-    }
 
-    cancelRunning();
-    const dir = consumeTransitionDirection(active.key, location.pathname, navType);
-
-    if (dir === "none" || prefersReducedMotion()) {
-      setOutgoing(null);
-      setDirection("none");
-      setActive({ key: location.pathname, location });
-      return;
-    }
-
-    setOutgoing(active);
-    setDirection(dir);
-    setActive({ key: location.pathname, location });
-  }, [active, location, navType]);
+      pendingRef.current = {
+        id: ++transitionIdRef.current,
+        dir,
+        clone: cloneWithScroll(activeEl),
+      };
+    });
+  }, [router]);
 
   useLayoutEffect(() => {
-    if (!outgoing || direction === "none") return;
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    if (!pending) return;
 
     const incomingEl = activeRef.current;
     const outgoingEl = outgoingRef.current;
     const veilEl = veilRef.current;
+    const isTab = pending.dir === "tab";
+    const isForward = pending.dir === "forward";
 
-    if (
-      !canUseWaapi(incomingEl) ||
-      !canUseWaapi(outgoingEl) ||
-      (direction !== "tab" && !canUseWaapi(veilEl)) ||
-      prefersReducedMotion()
-    ) {
-      setOutgoing(null);
-      setDirection("none");
+    if (!canUseWaapi(incomingEl) || !canUseWaapi(outgoingEl) || (!isTab && !canUseWaapi(veilEl))) {
+      cleanupTransition();
       return;
     }
 
-    const id = ++transitionIdRef.current;
-    const isTab = direction === "tab";
-    const isForward = direction === "forward";
+    outgoingEl.innerHTML = "";
+    outgoingEl.appendChild(pending.clone);
+    outgoingEl.style.display = "";
+    outgoingEl.style.zIndex = isTab || isForward ? "1" : "3";
+    incomingEl.style.zIndex = isTab || isForward ? "3" : "1";
+
+    if (veilEl) {
+      veilEl.style.display = isTab ? "none" : "";
+    }
+
     const duration = isTab ? 150 : isForward ? 480 : 420;
     const timing: KeyframeAnimationOptions = { duration, easing: PUSH_EASE, fill: "both" };
 
@@ -156,62 +172,47 @@ export function PageTransition({ children }: { children: (location: Location) =>
     void Promise.all(anims.map((a) => a.finished))
       .catch(() => undefined)
       .then(() => {
-        if (transitionIdRef.current !== id) return;
-        cancelRunning();
-        setOutgoing(null);
-        setDirection("none");
+        if (transitionIdRef.current !== pending.id) return;
+        cleanupTransition();
+        if (activeRef.current) activeRef.current.style.zIndex = "1";
       });
-  }, [outgoing, direction]);
-
-  const isAnimating = outgoing !== null && direction !== "none";
-  const isTab = direction === "tab";
-  const isForward = direction === "forward";
+  }, [pathname]);
 
   return (
     <div data-testid="page-transition" style={{ position: "fixed", inset: 0, overflow: "hidden" }}>
       <div
-        key={active.key}
         ref={activeRef}
         data-layer="active"
+        style={{ position: "absolute", inset: 0, zIndex: 1 }}
+      >
+        {children}
+      </div>
+
+      <div
+        ref={veilRef}
+        data-layer="veil"
+        aria-hidden="true"
         style={{
           position: "absolute",
           inset: 0,
-          zIndex: isAnimating ? (isTab || isForward ? 3 : 1) : 1,
+          zIndex: 2,
+          backgroundColor: VEIL_COLOR,
+          pointerEvents: "none",
+          display: "none",
         }}
-      >
-        {children(active.location)}
-      </div>
+      />
 
-      {isAnimating && !isTab && (
-        <div
-          ref={veilRef}
-          data-layer="veil"
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            inset: 0,
-            zIndex: 2,
-            backgroundColor: VEIL_COLOR,
-            pointerEvents: "none",
-          }}
-        />
-      )}
-
-      {isAnimating && outgoing && (
-        <div
-          key={outgoing.key}
-          ref={outgoingRef}
-          data-layer="outgoing"
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            inset: 0,
-            zIndex: isTab || isForward ? 1 : 3,
-          }}
-        >
-          {children(outgoing.location)}
-        </div>
-      )}
+      <div
+        ref={outgoingRef}
+        data-layer="outgoing"
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 1,
+          display: "none",
+        }}
+      />
     </div>
   );
 }

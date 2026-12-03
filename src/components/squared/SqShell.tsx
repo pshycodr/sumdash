@@ -1,5 +1,5 @@
+import { useLocation } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
-import { useLocation } from "react-router";
 import { useSettingsStore } from "@/stores/settings";
 import { SqNav } from "./SqNav";
 

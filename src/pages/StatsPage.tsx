@@ -1,6 +1,6 @@
 import { ArrowRight } from "@phosphor-icons/react";
 import { type CSSProperties, useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { SqShell } from "@/components/squared/SqShell";
 import { type AttemptRecord, db, getLocalDateString, type SessionRecord } from "@/db";
 import { computeTableFacts, computeWeeklyMedians } from "@/db/facts";
@@ -221,7 +221,7 @@ export function StatsPage() {
               type="button"
               className="btn"
               style={{ justifyContent: "center" }}
-              onClick={() => navigate("/")}
+              onClick={() => void navigate({ to: "/" })}
             >
               Open Practise
             </button>
@@ -282,7 +282,7 @@ export function StatsPage() {
                   className="btn"
                   onClick={() => {
                     void startWeakDrill(weakFacts.map((w) => w.problemId)).then((id) =>
-                      navigate(`/play/${id}`),
+                      navigate({ to: "/play/$sessionId", params: { sessionId: id } }),
                     );
                   }}
                 >

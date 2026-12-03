@@ -1,6 +1,6 @@
 import { ArrowRight } from "@phosphor-icons/react";
 import { type CSSProperties, useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Choice } from "@/components/squared/Choice";
 import { showMath } from "@/components/squared/display";
 import { getDecadeNumbers, getLevelExample, SUBJECT_TABS } from "@/components/squared/homeHelpers";
@@ -115,7 +115,7 @@ export function HomePage() {
     };
     setLastConfig(config);
     const id = await startNewSession(config);
-    navigate(`/play/${id}`);
+    void navigate({ to: "/play/$sessionId", params: { sessionId: id } });
   };
 
   const handleResumeInterrupted = async () => {
@@ -130,7 +130,7 @@ export function HomePage() {
       timeLimitMs: s.timeLimitMs,
     });
     await abandonSession(s.id);
-    navigate(`/play/${id}`);
+    void navigate({ to: "/play/$sessionId", params: { sessionId: id } });
   };
 
   const handleDiscardInterrupted = async () => {
