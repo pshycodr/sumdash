@@ -984,6 +984,10 @@
 .pad .pad__go:active {
   background: var(--red);
 }
+.pad button:disabled,
+.pad-extra button:disabled {
+  opacity: 1;
+}
 .cover {
   position: absolute;
   inset: 0;
@@ -1417,7 +1421,6 @@
 }
 .calendar > * {
   background: var(--paper);
-  animation: fade 0.3s;
 }
 .calendar [data-v="1"] {
   background: var(--l1);
@@ -1838,6 +1841,13 @@
   animation-iteration-count: 1 !important;
   transition: none !important;
 }
+[data-layer="outgoing"] *,
+[data-layer="outgoing"] *::before,
+[data-layer="outgoing"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sq *,
   .sq *::before,
