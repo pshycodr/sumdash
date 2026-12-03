@@ -11,12 +11,7 @@ vi.mock("@/db", async (importOriginal) => {
     ...orig,
     getActiveSession: vi.fn().mockResolvedValue(undefined),
     abandonSession: vi.fn().mockResolvedValue(undefined),
-    db: {
-      ...orig.db,
-      attempts: {
-        toArray: vi.fn().mockResolvedValue([]),
-      },
-    },
+    getAllAttempts: vi.fn().mockResolvedValue([]),
   };
 });
 

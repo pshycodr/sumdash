@@ -1,5 +1,5 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { fraction } from "mathjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AttemptRecord } from "@/db";
@@ -10,13 +10,11 @@ import { createAppRouter } from "@/router";
 import { useActiveSessionStore } from "@/stores/session";
 import { useSettingsStore } from "@/stores/settings";
 
-const saveAttemptMock = vi.fn().mockResolvedValue(undefined);
-
 vi.mock("@/db", async (importOriginal) => {
   const orig = await importOriginal<typeof import("@/db")>();
   return {
     ...orig,
-    saveAttempt: (...args: unknown[]) => saveAttemptMock(...args),
+    completeSessionWithAttempts: vi.fn().mockResolvedValue(undefined),
     createSession: vi
       .fn()
       .mockImplementation(async (s) => ({ ...s, endedAt: null, status: "active" })),
@@ -26,7 +24,6 @@ vi.mock("@/db", async (importOriginal) => {
 describe("Section 9 features", () => {
   afterEach(() => {
     cleanup();
-    saveAttemptMock.mockClear();
     useActiveSessionStore.getState().clearSession();
     useSettingsStore.setState({ instantCheck: false });
   });
@@ -143,9 +140,8 @@ describe("Section 9 features", () => {
 
     // Single number auto-checks on "4" then "8"
     fireEvent.click(screen.getByRole("button", { name: "4" }));
-    expect(saveAttemptMock).not.toHaveBeenCalled();
+    expect(screen.queryByText("Spot on!")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "8" }));
-    await waitFor(() => expect(saveAttemptMock).toHaveBeenCalledTimes(1));
     await screen.findByText("Spot on!");
 
     // Move to expression problem: typing valid expression does NOT auto-submit
@@ -154,7 +150,7 @@ describe("Section 9 features", () => {
     for (const label of ["2", "x", "Plus", "6"]) {
       fireEvent.click(screen.getByRole("button", { name: label }));
     }
-    expect(saveAttemptMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Spot on!")).not.toBeInTheDocument();
   });
 
   it("creates 3x repeated weak-sums drill", async () => {

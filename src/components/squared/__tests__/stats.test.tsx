@@ -11,11 +11,8 @@ vi.mock("@/db", async (importOriginal) => {
   const orig = await importOriginal<typeof import("@/db")>();
   return {
     ...orig,
-    db: {
-      ...orig.db,
-      sessions: { toArray: () => sessionsMock() },
-      attempts: { toArray: () => attemptsMock() },
-    },
+    getAllSessions: () => sessionsMock(),
+    getAllAttempts: () => attemptsMock(),
   };
 });
 

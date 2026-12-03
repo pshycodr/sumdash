@@ -7,15 +7,13 @@ import { createAppRouter } from "@/router";
 import { useActiveSessionStore } from "@/stores/session";
 import { useSettingsStore } from "@/stores/settings";
 
-const saveAttemptMock = vi.fn().mockResolvedValue(undefined);
-const completeSessionMock = vi.fn().mockResolvedValue(undefined);
+const completeSessionWithAttemptsMock = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("@/db", async (importOriginal) => {
   const orig = await importOriginal<typeof import("@/db")>();
   return {
     ...orig,
-    saveAttempt: (...args: unknown[]) => saveAttemptMock(...args),
-    completeSession: (...args: unknown[]) => completeSessionMock(...args),
+    completeSessionWithAttempts: (...args: unknown[]) => completeSessionWithAttemptsMock(...args),
   };
 });
 
@@ -60,8 +58,7 @@ async function renderPlay() {
 
 describe("Squared PlayPage & Keypads", () => {
   beforeEach(() => {
-    saveAttemptMock.mockClear();
-    completeSessionMock.mockClear();
+    completeSessionWithAttemptsMock.mockClear();
   });
 
   afterEach(() => {
@@ -88,7 +85,7 @@ describe("Squared PlayPage & Keypads", () => {
     // Submit empty -> unreadable
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(screen.getByRole("status")).toHaveTextContent("Could not read that. Check your answer.");
-    expect(saveAttemptMock).not.toHaveBeenCalled();
+    expect(completeSessionWithAttemptsMock).not.toHaveBeenCalled();
 
     // Typing clears unreadable
     fireEvent.click(screen.getByRole("button", { name: "5" }));
@@ -97,20 +94,26 @@ describe("Squared PlayPage & Keypads", () => {
     fireEvent.click(screen.getByRole("button", { name: "6" }));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 
-    await waitFor(() => expect(saveAttemptMock).toHaveBeenCalledTimes(1));
-    expect(saveAttemptMock.mock.calls[0]?.[0]).toMatchObject({
-      result: "correct",
-      userInput: "56",
-    });
     await screen.findByText("Spot on!");
+    // Not written per-question; batched until session finishes
+    expect(completeSessionWithAttemptsMock).not.toHaveBeenCalled();
 
-    // Advance to question 2
+    // Advance to question 2 and finish sheet -> single batched write
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     fireEvent.click(screen.getByRole("button", { name: "5" }));
     fireEvent.click(screen.getByRole("button", { name: "4" }));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 
     await waitFor(() => expect(screen.getByText("2 in a row")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(completeSessionWithAttemptsMock).toHaveBeenCalledTimes(1));
+    expect(completeSessionWithAttemptsMock.mock.calls[0]?.[0]).toBe("sess-1");
+    expect(completeSessionWithAttemptsMock.mock.calls[0]?.[1]).toHaveLength(2);
+    expect(completeSessionWithAttemptsMock.mock.calls[0]?.[1]?.[0]).toMatchObject({
+      result: "correct",
+      userInput: "56",
+    });
   });
 
   it("renders expression, inequality, and roots keypads with extra rows", async () => {
@@ -167,7 +170,6 @@ describe("Squared PlayPage & Keypads", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(screen.getByRole("button", { name: "2" }));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
-    await waitFor(() => expect(saveAttemptMock).toHaveBeenCalledTimes(1));
     await screen.findByText("Spot on!");
 
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
