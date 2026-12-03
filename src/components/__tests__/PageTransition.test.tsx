@@ -21,6 +21,9 @@ function NavPage({ label, onMount }: { label: string; onMount?: () => void }) {
       <button type="button" onClick={() => navigate("/stats")}>
         To Stats
       </button>
+      <button type="button" onClick={() => navigate("/settings")}>
+        To Settings
+      </button>
       <button type="button" onClick={() => navigate("/play/1")}>
         To Play
       </button>
@@ -45,6 +48,7 @@ function renderWithTransition(
           <Routes location={loc}>
             <Route path="/" element={<NavPage label="Home" onMount={mounts?.home} />} />
             <Route path="/stats" element={<NavPage label="Stats" />} />
+            <Route path="/settings" element={<NavPage label="Settings" />} />
             <Route path="/play/:id" element={<NavPage label="Play" onMount={mounts?.play} />} />
             <Route path="/report/:id" element={<NavPage label="Report" />} />
           </Routes>
@@ -93,7 +97,7 @@ describe("PageTransition", () => {
     expect(screen.queryByText("Report")).not.toBeInTheDocument();
   });
 
-  it("animates forward (480ms) and back (420ms) with WAAPI, keeps Play mounted once, and skips tabs", async () => {
+  it("crossfades tabs (150ms opacity, no slide), animates forward (480ms) and back (420ms) with WAAPI", async () => {
     const resolvers: Array<() => void> = [];
     const animateCalls: Array<{
       keyframes: Keyframe[] | PropertyIndexedKeyframes | null;
@@ -118,14 +122,47 @@ describe("PageTransition", () => {
     const playMount = vi.fn();
     renderWithTransition("/", { play: playMount });
 
-    // Tab switch -> no animation
+    // Tab switch Home -> Stats: 150ms opacity crossfade, no translateX slide
     act(() => {
       screen.getByRole("button", { name: "To Stats" }).click();
     });
-    expect(animateCalls).toHaveLength(0);
-    expect(screen.getByText("Stats")).toBeInTheDocument();
+    expect(animateCalls).toHaveLength(2);
+    expect(animateCalls[0]?.keyframes).toEqual({ opacity: [0, 1] });
+    expect(animateCalls[0]?.options).toMatchObject({
+      duration: 150,
+      easing: "ease-out",
+      fill: "both",
+    });
+    expect(animateCalls[1]?.keyframes).toEqual({ opacity: [1, 0] });
+    expect(animateCalls[1]?.options).toMatchObject({
+      duration: 150,
+      easing: "ease-in",
+      fill: "both",
+    });
 
-    // Forward push: Stats -> Play (480ms)
+    await act(async () => {
+      resolvers.splice(0).forEach((r) => r());
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Stats")).toBeInTheDocument();
+    expect(screen.queryByText("Home")).not.toBeInTheDocument();
+
+    // Tab switch Stats -> Settings: 150ms opacity crossfade
+    animateCalls.length = 0;
+    act(() => {
+      screen.getByRole("button", { name: "To Settings" }).click();
+    });
+    expect(animateCalls).toHaveLength(2);
+    expect(animateCalls[0]?.options).toMatchObject({ duration: 150 });
+    await act(async () => {
+      resolvers.splice(0).forEach((r) => r());
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Settings")).toBeInTheDocument();
+    expect(screen.queryByText("Stats")).not.toBeInTheDocument();
+
+    // Forward push: Settings -> Play (480ms)
+    animateCalls.length = 0;
     act(() => {
       screen.getByRole("button", { name: "To Play" }).click();
     });
@@ -136,7 +173,7 @@ describe("PageTransition", () => {
       fill: "both",
     });
     expect(screen.getByText("Play")).toBeInTheDocument();
-    expect(screen.getByText("Stats")).toBeInTheDocument();
+    expect(screen.getByText("Settings")).toBeInTheDocument();
     expect(playMount).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -146,7 +183,7 @@ describe("PageTransition", () => {
 
     // Outgoing unmounted, incoming still mounted once without re-running effect
     expect(screen.getByText("Play")).toBeInTheDocument();
-    expect(screen.queryByText("Stats")).not.toBeInTheDocument();
+    expect(screen.queryByText("Settings")).not.toBeInTheDocument();
     expect(playMount).toHaveBeenCalledTimes(1);
     for (const call of animateCalls) {
       expect(call.cancel).toHaveBeenCalledTimes(1);
