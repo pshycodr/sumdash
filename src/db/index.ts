@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { asc, count, desc, eq } from "drizzle-orm";
 import {
   attempts,
@@ -27,13 +28,18 @@ let dbPromise: Promise<SumdashDrizzleDB> | null = null;
 
 export async function getDb(): Promise<SumdashDrizzleDB> {
   if (!dbPromise) {
-    if (import.meta.env.VITEST) {
-      dbPromise = import("./nodeSqliteDriver").then(
-        ({ createNodeMemoryDrizzleDB }) => createNodeMemoryDrizzleDB().db,
-      );
-    } else {
-      dbPromise = createCapacitorDrizzleDB().then(({ db }) => db);
-    }
+    const init = import.meta.env.VITEST
+      ? import("./nodeSqliteDriver").then(
+          ({ createNodeMemoryDrizzleDB }) => createNodeMemoryDrizzleDB().db,
+        )
+      : Capacitor.isNativePlatform()
+        ? createCapacitorDrizzleDB().then(({ db }) => db)
+        : import("./webSqliteDriver").then(({ createWebDrizzleDB }) => createWebDrizzleDB());
+
+    dbPromise = init.catch((err) => {
+      dbPromise = null;
+      throw err;
+    });
   }
   return dbPromise;
 }

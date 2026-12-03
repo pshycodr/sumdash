@@ -120,8 +120,12 @@ export function HomePage() {
       tables: category === "tables" && selectedTables.length > 0 ? selectedTables : undefined,
     };
     setLastConfig(config);
-    const id = await startNewSession(config);
-    void navigate({ to: "/play/$sessionId", params: { sessionId: id } });
+    try {
+      const id = await startNewSession(config);
+      void navigate({ to: "/play/$sessionId", params: { sessionId: id } });
+    } finally {
+      setStarting(false);
+    }
   };
 
   const handleResumeInterrupted = async () => {

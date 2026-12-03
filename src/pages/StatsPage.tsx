@@ -44,11 +44,14 @@ export function StatsPage() {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [s, a] = await Promise.all([getAllSessions(), getAllAttempts()]);
-      if (!active) return;
-      setSessions(s);
-      setAttempts(a);
-      setLoading(false);
+      try {
+        const [s, a] = await Promise.all([getAllSessions(), getAllAttempts()]);
+        if (!active) return;
+        setSessions(s);
+        setAttempts(a);
+      } finally {
+        if (active) setLoading(false);
+      }
     })();
     return () => {
       active = false;

@@ -2,7 +2,6 @@ import {
   CapacitorSQLite,
   SQLiteConnection,
   type SQLiteDBConnection,
-  type capSQLiteSet,
 } from "@capacitor-community/sqlite";
 import {
   drizzle,
@@ -165,14 +164,21 @@ async function applyCapacitorMigrations(conn: SQLiteDBConnection): Promise<void>
 
   for (const migration of BUNDLED_MIGRATIONS) {
     if (applied.has(migration.tag)) continue;
-    const set: capSQLiteSet[] = [
-      ...migration.statements.map((statement) => ({ statement, values: [] })),
-      {
-        statement: `INSERT INTO "__drizzle_migrations" ("id", "created_at") VALUES (?, ?);`,
-        values: [migration.tag, migration.when],
-      },
-    ];
-    await conn.executeSet(set, true);
+    await conn.execute("BEGIN TRANSACTION;", false);
+    try {
+      for (const stmt of migration.statements) {
+        await conn.execute(stmt.endsWith(";") ? stmt : `${stmt};`, false);
+      }
+      await conn.run(
+        `INSERT INTO "__drizzle_migrations" ("id", "created_at") VALUES (?, ?);`,
+        [migration.tag, migration.when],
+        false,
+      );
+      await conn.execute("COMMIT;", false);
+    } catch (err) {
+      await conn.execute("ROLLBACK;", false);
+      throw err;
+    }
   }
 }
 
@@ -186,7 +192,8 @@ export async function createCapacitorDrizzleDB(
     : await sqlite.createConnection(dbName, false, "no-encryption", 1, false);
 
   await connection.open();
-  await connection.execute("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;", false);
+  await connection.query("PRAGMA journal_mode = WAL;");
+  await connection.execute("PRAGMA foreign_keys = ON;", false);
   await applyCapacitorMigrations(connection);
 
   const remoteCallback: AsyncRemoteCallback = async (sql, params, method) => {
@@ -213,16 +220,6 @@ export async function createCapacitorDrizzleDB(
 
   const batchCallback: AsyncBatchRemoteCallback = async (queries) => {
     if (queries.length === 0) return [];
-    const allRun = queries.every((q) => q.method === "run");
-    if (allRun) {
-      const set: capSQLiteSet[] = queries.map((q) => ({
-        statement: q.sql,
-        values: q.params,
-      }));
-      await connection.executeSet(set, true);
-      return queries.map(() => ({ rows: [] }));
-    }
-
     await connection.execute("BEGIN TRANSACTION;", false);
     try {
       const results: { rows: unknown[] }[] = [];
