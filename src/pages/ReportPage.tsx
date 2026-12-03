@@ -50,7 +50,7 @@ export function ReportPage() {
 
   if (loading) {
     return (
-      <SqShell hideNav enter>
+      <SqShell hideNav>
         <div className="cover" data-on="">
           <div>
             <div className="cover__title hand">Marking sheet…</div>
@@ -63,7 +63,7 @@ export function ReportPage() {
 
   if (!session) {
     return (
-      <SqShell hideNav enter>
+      <SqShell hideNav>
         <SqMissingSession
           title="Sheet not found"
           description="This marked sheet is no longer saved on this device."
@@ -119,7 +119,7 @@ export function ReportPage() {
   };
 
   return (
-    <SqShell hideNav enter>
+    <SqShell hideNav>
       <header className="bar bar--results">
         <button
           type="button"

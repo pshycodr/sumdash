@@ -195,7 +195,7 @@ export function PlayPage() {
 
   if (!session || !currentProblem) {
     return (
-      <SqShell hideNav enter>
+      <SqShell hideNav>
         <SqMissingSession onBack={() => navigate("/")} />
       </SqShell>
     );
@@ -349,7 +349,7 @@ export function PlayPage() {
           : categoryLabel;
 
   return (
-    <SqShell hideNav enter pageClassName="play" dataPad={extraRows.length > 0}>
+    <SqShell hideNav pageClassName="play" dataPad={extraRows.length > 0}>
       <header className="bar">
         <button
           type="button"
