@@ -3,6 +3,7 @@ import { useCallback, useEffect } from "react";
 import { PageTransition } from "@/components/PageTransition";
 import { setNextTransitionDirection } from "@/components/pageTransitionDirection";
 import { Toaster } from "@/components/ui/sonner";
+import { initDatabase } from "@/db";
 import { useAndroidBack } from "@/platform/backHandler";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -17,6 +18,7 @@ function RootLayout() {
 
   useEffect(() => {
     void hydrate();
+    void initDatabase();
   }, [hydrate]);
 
   useAndroidBack(

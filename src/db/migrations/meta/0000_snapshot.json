@@ -88,38 +88,27 @@
       "indexes": {
         "attempts_session_answered_idx": {
           "name": "attempts_session_answered_idx",
-          "columns": [
-            "session_id",
-            "answered_at"
-          ],
+          "columns": ["session_id", "answered_at"],
           "isUnique": false
         },
         "attempts_local_date_idx": {
           "name": "attempts_local_date_idx",
-          "columns": [
-            "local_date"
-          ],
+          "columns": ["local_date"],
           "isUnique": false
         },
         "attempts_answered_at_idx": {
           "name": "attempts_answered_at_idx",
-          "columns": [
-            "answered_at"
-          ],
+          "columns": ["answered_at"],
           "isUnique": false
         },
         "attempts_problem_id_idx": {
           "name": "attempts_problem_id_idx",
-          "columns": [
-            "problem_id"
-          ],
+          "columns": ["problem_id"],
           "isUnique": false
         },
         "attempts_result_idx": {
           "name": "attempts_result_idx",
-          "columns": [
-            "result"
-          ],
+          "columns": ["result"],
           "isUnique": false
         }
       },
@@ -128,12 +117,8 @@
           "name": "attempts_session_id_sessions_id_fk",
           "tableFrom": "attempts",
           "tableTo": "sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -212,24 +197,17 @@
       "indexes": {
         "sessions_status_started_idx": {
           "name": "sessions_status_started_idx",
-          "columns": [
-            "status",
-            "started_at"
-          ],
+          "columns": ["status", "started_at"],
           "isUnique": false
         },
         "sessions_started_idx": {
           "name": "sessions_started_idx",
-          "columns": [
-            "started_at"
-          ],
+          "columns": ["started_at"],
           "isUnique": false
         },
         "sessions_category_idx": {
           "name": "sessions_category_idx",
-          "columns": [
-            "category"
-          ],
+          "columns": ["category"],
           "isUnique": false
         }
       },

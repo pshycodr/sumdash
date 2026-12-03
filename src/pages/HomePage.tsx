@@ -10,7 +10,13 @@ import { SqShell } from "@/components/squared/SqShell";
 import { SqSheetOptions } from "@/components/squared/SqSheetOptions";
 import { type FactStat, SqTableGrid } from "@/components/squared/SqTableGrid";
 import { Tally } from "@/components/squared/Tally";
-import { abandonSession, db, getActiveSession, getLocalDateString, type SessionRecord } from "@/db";
+import {
+  abandonSession,
+  getActiveSession,
+  getAllAttempts,
+  getLocalDateString,
+  type SessionRecord,
+} from "@/db";
 import { computeTableFacts } from "@/db/facts";
 import { computeStreaks } from "@/db/stats";
 import { type CategoryId, getCategoryMeta } from "@/engine";
@@ -55,7 +61,7 @@ export function HomePage() {
     let active = true;
     void (async () => {
       const [allAttempts, activeSession] = await Promise.all([
-        db.attempts.toArray(),
+        getAllAttempts(),
         getActiveSession(),
       ]);
       if (!active) return;

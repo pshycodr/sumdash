@@ -20,7 +20,7 @@ import { SqPauseCover } from "@/components/squared/SqPauseCover";
 import { SqShell } from "@/components/squared/SqShell";
 import { PenRing } from "@/components/squared/PenRing";
 import { Tick } from "@/components/squared/Tick";
-import { completeSession, getLocalDateString, saveAttempt } from "@/db";
+import { type AttemptRecord, completeSessionWithAttempts, getLocalDateString } from "@/db";
 import {
   checkDetailed,
   formatAnswer,
@@ -63,6 +63,8 @@ export function PlayPage() {
   const sessionActiveMsRef = useRef(0);
   const questionActiveMsRef = useRef(0);
   const lastTickRef = useRef<number>(0);
+  const pendingAttemptsRef = useRef<AttemptRecord[]>([]);
+  const finishingRef = useRef(false);
   const [sessionElapsedMs, setSessionElapsedMs] = useState(0);
   const [questionElapsedMs, setQuestionElapsedMs] = useState(0);
 
@@ -71,8 +73,11 @@ export function PlayPage() {
     currentProblem?.answer.kind === "pair" || currentProblem?.answer.kind === "completeSquare";
 
   const finishSession = useCallback(async () => {
-    if (!sessionId) return;
-    await completeSession(sessionId);
+    if (!sessionId || finishingRef.current) return;
+    finishingRef.current = true;
+    const batch = pendingAttemptsRef.current;
+    pendingAttemptsRef.current = [];
+    await completeSessionWithAttempts(sessionId, batch);
     void navigate({ to: "/report/$sessionId", params: { sessionId }, replace: true });
   }, [navigate, sessionId]);
 
@@ -98,11 +103,11 @@ export function PlayPage() {
     lastTickRef.current = performance.now();
   }, [finishSession, index, problems.length, pullNextEndlessProblem, session]);
 
-  const handleTimeout = useCallback(async () => {
+  const handleTimeout = useCallback(() => {
     if (!currentProblem || !sessionId || feedback !== null) return;
     const timeMs = Math.round(questionActiveMsRef.current);
     const expectedDisplay = formatAnswer(currentProblem.answer);
-    await saveAttempt({
+    pendingAttemptsRef.current.push({
       id: crypto.randomUUID(),
       sessionId,
       problemId: currentProblem.id,
@@ -201,15 +206,11 @@ export function PlayPage() {
     );
   }
 
-  const commitOutcome = async (
-    outcome: "correct" | "wrong",
-    userInput: string,
-    reason?: string,
-  ) => {
+  const commitOutcome = (outcome: "correct" | "wrong", userInput: string, reason?: string) => {
     if (!sessionId) return;
     const timeMs = Math.round(questionActiveMsRef.current);
     const expectedDisplay = formatAnswer(currentProblem.answer);
-    await saveAttempt({
+    pendingAttemptsRef.current.push({
       id: crypto.randomUUID(),
       sessionId,
       problemId: currentProblem.id,
@@ -300,7 +301,7 @@ export function PlayPage() {
 
   const handleSkip = async () => {
     if (feedback !== null || paused || !sessionId) return;
-    await saveAttempt({
+    pendingAttemptsRef.current.push({
       id: crypto.randomUUID(),
       sessionId,
       problemId: currentProblem.id,

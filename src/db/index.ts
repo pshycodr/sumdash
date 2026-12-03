@@ -1,50 +1,46 @@
-import Dexie, { type Table } from "dexie";
-import type { CategoryId } from "@/engine";
+import { asc, count, desc, eq } from "drizzle-orm";
+import {
+  attempts,
+  sessions,
+  type AttemptRecord,
+  type AttemptResult,
+  type NewAttemptRecord,
+  type NewSessionRecord,
+  type SessionMode,
+  type SessionRecord,
+  type SessionStatus,
+} from "./schema";
+import { createCapacitorDrizzleDB, type SumdashDrizzleDB } from "./sqliteProxy";
 
-export type SessionMode = "fixed" | "endless";
-export type SessionStatus = "active" | "completed" | "abandoned";
-export type AttemptResult = "correct" | "wrong" | "skipped" | "timeout";
-
-export type SessionRecord = {
-  id: string;
-  startedAt: number;
-  endedAt: number | null;
-  category: CategoryId;
-  levels: number[];
-  mode: SessionMode;
-  targetCount: number | null;
-  timeLimitMs: number | null;
-  status: SessionStatus;
+export type {
+  AttemptRecord,
+  AttemptResult,
+  NewAttemptRecord,
+  NewSessionRecord,
+  SessionMode,
+  SessionRecord,
+  SessionStatus,
 };
+export { attempts, sessions };
 
-export type AttemptRecord = {
-  id: string;
-  sessionId: string;
-  problemId: string;
-  problemType: string;
-  prompt: string;
-  expectedDisplay: string;
-  userInput: string;
-  result: AttemptResult;
-  timeMs: number;
-  answeredAt: number;
-  localDate: string;
-};
+let dbPromise: Promise<SumdashDrizzleDB> | null = null;
 
-export class SumdashDB extends Dexie {
-  sessions!: Table<SessionRecord, string>;
-  attempts!: Table<AttemptRecord, string>;
-
-  constructor() {
-    super("sumdash-db");
-    this.version(1).stores({
-      sessions: "id, startedAt, status, category",
-      attempts: "id, sessionId, problemId, localDate, answeredAt",
-    });
+export async function getDb(): Promise<SumdashDrizzleDB> {
+  if (!dbPromise) {
+    if (import.meta.env.VITEST) {
+      dbPromise = import("./nodeSqliteDriver").then(
+        ({ createNodeMemoryDrizzleDB }) => createNodeMemoryDrizzleDB().db,
+      );
+    } else {
+      dbPromise = createCapacitorDrizzleDB().then(({ db }) => db);
+    }
   }
+  return dbPromise;
 }
 
-export const db = new SumdashDB();
+export async function initDatabase(): Promise<SumdashDrizzleDB> {
+  return getDb();
+}
 
 export function getLocalDateString(date = new Date()): string {
   const year = date.getFullYear();
@@ -62,59 +58,141 @@ export function addDaysToLocalDate(localDate: string, deltaDays: number): string
 export async function createSession(
   session: Omit<SessionRecord, "endedAt" | "status">,
 ): Promise<SessionRecord> {
+  const db = await getDb();
   const record: SessionRecord = {
     ...session,
     endedAt: null,
     status: "active",
   };
-  await db.sessions.put(record);
+  await db
+    .insert(sessions)
+    .values(record)
+    .onConflictDoUpdate({
+      target: sessions.id,
+      set: {
+        startedAt: record.startedAt,
+        endedAt: record.endedAt,
+        category: record.category,
+        levels: record.levels,
+        mode: record.mode,
+        targetCount: record.targetCount,
+        timeLimitMs: record.timeLimitMs,
+        status: record.status,
+      },
+    });
   return record;
 }
 
 export async function saveAttempt(attempt: AttemptRecord): Promise<void> {
-  await db.attempts.put(attempt);
+  const db = await getDb();
+  await db
+    .insert(attempts)
+    .values(attempt)
+    .onConflictDoUpdate({
+      target: attempts.id,
+      set: {
+        sessionId: attempt.sessionId,
+        problemId: attempt.problemId,
+        problemType: attempt.problemType,
+        prompt: attempt.prompt,
+        expectedDisplay: attempt.expectedDisplay,
+        userInput: attempt.userInput,
+        result: attempt.result,
+        timeMs: attempt.timeMs,
+        answeredAt: attempt.answeredAt,
+        localDate: attempt.localDate,
+      },
+    });
 }
 
 export async function completeSession(sessionId: string, endedAt = Date.now()): Promise<void> {
-  await db.sessions.update(sessionId, {
-    status: "completed",
-    endedAt,
-  });
+  const db = await getDb();
+  await db.update(sessions).set({ status: "completed", endedAt }).where(eq(sessions.id, sessionId));
+}
+
+export async function completeSessionWithAttempts(
+  sessionId: string,
+  attemptList: AttemptRecord[],
+  endedAt = Date.now(),
+): Promise<void> {
+  const db = await getDb();
+  const updateSessionQuery = db
+    .update(sessions)
+    .set({ status: "completed", endedAt })
+    .where(eq(sessions.id, sessionId));
+
+  if (attemptList.length === 0) {
+    await updateSessionQuery;
+    return;
+  }
+
+  await db.batch([
+    updateSessionQuery,
+    db.insert(attempts).values(attemptList).onConflictDoNothing(),
+  ]);
 }
 
 export async function abandonSession(sessionId: string): Promise<void> {
-  await db.sessions.update(sessionId, {
-    status: "abandoned",
-    endedAt: Date.now(),
-  });
+  const db = await getDb();
+  await db
+    .update(sessions)
+    .set({ status: "abandoned", endedAt: Date.now() })
+    .where(eq(sessions.id, sessionId));
 }
 
 export async function getActiveSession(): Promise<{
   session: SessionRecord;
   attemptCount: number;
 } | null> {
-  const active = await db.sessions.where("status").equals("active").reverse().sortBy("startedAt");
-  const latest = active[0];
+  const db = await getDb();
+  const latest = await db
+    .select()
+    .from(sessions)
+    .where(eq(sessions.status, "active"))
+    .orderBy(desc(sessions.startedAt))
+    .get();
   if (!latest) return null;
-  const attemptCount = await db.attempts.where("sessionId").equals(latest.id).count();
-  return { session: latest, attemptCount };
+
+  const countRow = await db
+    .select({ total: count() })
+    .from(attempts)
+    .where(eq(attempts.sessionId, latest.id))
+    .get();
+
+  return { session: latest, attemptCount: Number(countRow?.total ?? 0) };
 }
 
 export async function getSessionWithAttempts(sessionId: string): Promise<{
   session: SessionRecord | undefined;
   attempts: AttemptRecord[];
 }> {
-  const [session, attempts] = await Promise.all([
-    db.sessions.get(sessionId),
-    db.attempts.where("sessionId").equals(sessionId).sortBy("answeredAt"),
+  const db = await getDb();
+  const [session, sessionAttempts] = await Promise.all([
+    db.select().from(sessions).where(eq(sessions.id, sessionId)).get(),
+    db
+      .select()
+      .from(attempts)
+      .where(eq(attempts.sessionId, sessionId))
+      .orderBy(asc(attempts.answeredAt))
+      .all(),
   ]);
-  return { session, attempts };
+  return { session, attempts: sessionAttempts };
+}
+
+export async function getAllSessions(): Promise<SessionRecord[]> {
+  const db = await getDb();
+  return db.select().from(sessions).all();
+}
+
+export async function getAllAttempts(): Promise<AttemptRecord[]> {
+  const db = await getDb();
+  return db.select().from(attempts).all();
 }
 
 export async function getProblemAccuracyMap(): Promise<Map<string, number>> {
-  const attempts = await db.attempts.toArray();
+  const allAttempts = await getAllAttempts();
   const counts = new Map<string, { correct: number; total: number }>();
-  for (const a of attempts) {
+  for (const a of allAttempts) {
     if (a.result === "skipped") continue;
     const cur = counts.get(a.problemId) ?? { correct: 0, total: 0 };
     cur.total++;
@@ -136,12 +214,12 @@ export type BackupPayload = {
 };
 
 export async function exportDatabaseBackup(): Promise<BackupPayload> {
-  const [sessions, attempts] = await Promise.all([db.sessions.toArray(), db.attempts.toArray()]);
+  const [allSessions, allAttempts] = await Promise.all([getAllSessions(), getAllAttempts()]);
   return {
     version: 1,
     exportedAt: Date.now(),
-    sessions,
-    attempts,
+    sessions: allSessions,
+    attempts: allAttempts,
   };
 }
 
@@ -153,21 +231,41 @@ export async function importDatabaseBackup(rawJson: string): Promise<{
   if (parsed.version !== 1 || !Array.isArray(parsed.sessions) || !Array.isArray(parsed.attempts)) {
     throw new Error("Invalid backup file format");
   }
-  await db.transaction("rw", db.sessions, db.attempts, async () => {
-    await db.sessions.clear();
-    await db.attempts.clear();
-    await db.sessions.bulkPut(parsed.sessions!);
-    await db.attempts.bulkPut(parsed.attempts!);
-  });
+
+  const db = await getDb();
+  const sessionRows = parsed.sessions;
+  const attemptRows = parsed.attempts;
+
+  if (sessionRows.length === 0 && attemptRows.length === 0) {
+    await db.batch([db.delete(attempts), db.delete(sessions)]);
+  } else if (attemptRows.length === 0) {
+    await db.batch([
+      db.delete(attempts),
+      db.delete(sessions),
+      db.insert(sessions).values(sessionRows),
+    ]);
+  } else if (sessionRows.length === 0) {
+    await db.batch([
+      db.delete(attempts),
+      db.delete(sessions),
+      db.insert(attempts).values(attemptRows),
+    ]);
+  } else {
+    await db.batch([
+      db.delete(attempts),
+      db.delete(sessions),
+      db.insert(sessions).values(sessionRows),
+      db.insert(attempts).values(attemptRows),
+    ]);
+  }
+
   return {
-    sessionsCount: parsed.sessions.length,
-    attemptsCount: parsed.attempts.length,
+    sessionsCount: sessionRows.length,
+    attemptsCount: attemptRows.length,
   };
 }
 
 export async function resetDatabase(): Promise<void> {
-  await db.transaction("rw", db.sessions, db.attempts, async () => {
-    await db.sessions.clear();
-    await db.attempts.clear();
-  });
+  const db = await getDb();
+  await db.batch([db.delete(attempts), db.delete(sessions)]);
 }

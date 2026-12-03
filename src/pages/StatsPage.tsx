@@ -2,7 +2,13 @@ import { ArrowRight } from "@phosphor-icons/react";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { SqShell } from "@/components/squared/SqShell";
-import { type AttemptRecord, db, getLocalDateString, type SessionRecord } from "@/db";
+import {
+  type AttemptRecord,
+  getAllAttempts,
+  getAllSessions,
+  getLocalDateString,
+  type SessionRecord,
+} from "@/db";
 import { computeTableFacts, computeWeeklyMedians } from "@/db/facts";
 import {
   buildHeatmap,
@@ -38,7 +44,7 @@ export function StatsPage() {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [s, a] = await Promise.all([db.sessions.toArray(), db.attempts.toArray()]);
+      const [s, a] = await Promise.all([getAllSessions(), getAllAttempts()]);
       if (!active) return;
       setSessions(s);
       setAttempts(a);

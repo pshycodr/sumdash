@@ -70,7 +70,11 @@ export function extractSelectColumnOrder(sql: string): string[] | null {
       depth++;
     } else if (ch === ")") {
       depth = Math.max(0, depth - 1);
-    } else if (depth === 0 && /^from\b/i.test(trimmed.slice(i)) && /\s/.test(trimmed[i - 1] ?? "")) {
+    } else if (
+      depth === 0 &&
+      /^from\b/i.test(trimmed.slice(i)) &&
+      /\s/.test(trimmed[i - 1] ?? "")
+    ) {
       fromIndex = i;
       break;
     }
