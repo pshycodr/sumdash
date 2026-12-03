@@ -1,9 +1,9 @@
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_VERSION } from "@/constants/app";
 import { HOLD_MS } from "@/constants/squared";
-import { SettingsPage } from "@/pages/SettingsPage";
+import { createAppRouter } from "@/router";
 import { useSettingsStore } from "@/stores/settings";
 
 const resetDatabaseMock = vi.fn().mockResolvedValue(undefined);
@@ -39,12 +39,12 @@ describe("Squared SettingsPage", () => {
     cleanup();
   });
 
-  it("updates paper theme, switches, daily goal, and renders APP_VERSION footer", () => {
-    render(
-      <MemoryRouter initialEntries={["/settings"]}>
-        <SettingsPage />
-      </MemoryRouter>,
-    );
+  it("updates paper theme, switches, daily goal, and renders APP_VERSION footer", async () => {
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ["/settings"] }));
+    render(<RouterProvider router={router} />);
+    await act(async () => {
+      await router.load();
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Night" }));
     expect(useSettingsStore.getState().theme).toBe("dark");
@@ -59,11 +59,11 @@ describe("Squared SettingsPage", () => {
   });
 
   it("requires full 1200ms hold on HoldButton to erase", async () => {
-    render(
-      <MemoryRouter initialEntries={["/settings"]}>
-        <SettingsPage />
-      </MemoryRouter>,
-    );
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ["/settings"] }));
+    render(<RouterProvider router={router} />);
+    await act(async () => {
+      await router.load();
+    });
 
     const eraseBtn = screen.getByRole("button", { name: /Hold to erase all data/i });
     fireEvent.pointerDown(eraseBtn);

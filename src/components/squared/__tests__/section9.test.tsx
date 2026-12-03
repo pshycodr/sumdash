@@ -1,12 +1,12 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { fraction } from "mathjs";
-import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AttemptRecord } from "@/db";
 import { computeTableFacts, computeWeeklyMedians } from "@/db/facts";
 import type { Problem } from "@/engine";
 import { getWorkedSteps } from "@/engine/steps";
-import { PlayPage } from "@/pages/PlayPage";
+import { createAppRouter } from "@/router";
 import { useActiveSessionStore } from "@/stores/session";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -86,7 +86,12 @@ describe("Section 9 features", () => {
   });
 
   it("applies instant check only to single number answers, not expression", async () => {
-    useSettingsStore.setState({ instantCheck: true, haptics: false, autoAdvance: false });
+    useSettingsStore.setState({
+      hydrated: true,
+      instantCheck: true,
+      haptics: false,
+      autoAdvance: false,
+    });
     useActiveSessionStore.setState({
       session: {
         id: "inst-1",
@@ -120,22 +125,32 @@ describe("Section 9 features", () => {
       bank: [],
     });
 
-    render(
-      <MemoryRouter initialEntries={["/play/inst-1"]}>
-        <Routes>
-          <Route path="/play/:sessionId" element={<PlayPage />} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ["/play/inst-1"] }));
+    render(<RouterProvider router={router} />);
+    await act(async () => {
+      await router.load();
+    });
+    // Re-apply after RootLayout's mount-time hydrate() resolves
+    act(() => {
+      useSettingsStore.setState({
+        hydrated: true,
+        instantCheck: true,
+        haptics: false,
+        autoAdvance: false,
+      });
+    });
+    expect(screen.getByRole("button", { name: "4" })).toBeInTheDocument();
 
     // Single number auto-checks on "4" then "8"
     fireEvent.click(screen.getByRole("button", { name: "4" }));
     expect(saveAttemptMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "8" }));
     await waitFor(() => expect(saveAttemptMock).toHaveBeenCalledTimes(1));
+    await screen.findByText("Spot on!");
 
     // Move to expression problem: typing valid expression does NOT auto-submit
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByRole("button", { name: "x" });
     for (const label of ["2", "x", "Plus", "6"]) {
       fireEvent.click(screen.getByRole("button", { name: label }));
     }

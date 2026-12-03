@@ -1,37 +1,42 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { AppRoutes } from "@/App";
+import { createAppRouter } from "@/router";
 
 describe("Squared navigation & page turn", () => {
-  it("switches between Practise, Progress, and Settings tabs", () => {
-    render(
-      <MemoryRouter initialEntries={["/"]}>
-        <AppRoutes />
-      </MemoryRouter>,
-    );
+  it("switches between Practise, Progress, and Settings tabs", async () => {
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ["/"] }));
+    render(<RouterProvider router={router} />);
 
-    expect(screen.getByRole("button", { name: "Practise" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Practise" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      ),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Progress" }));
-    expect(screen.getByRole("button", { name: "Progress" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Progress" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      ),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(screen.getByRole("button", { name: "Settings" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Settings" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      ),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Practise" }));
-    expect(screen.getByRole("button", { name: "Practise" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Practise" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      ),
     );
   });
 });

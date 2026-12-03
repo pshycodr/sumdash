@@ -1,6 +1,14 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+  useNavigate,
+} from "@tanstack/react-router";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, useRef } from "react";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PageTransition } from "../PageTransition";
 
@@ -18,47 +26,82 @@ function NavPage({ label, onMount }: { label: string; onMount?: () => void }) {
   return (
     <div>
       <span>{label}</span>
-      <button type="button" onClick={() => navigate("/stats")}>
+      <button type="button" onClick={() => void navigate({ to: "/stats" })}>
         To Stats
       </button>
-      <button type="button" onClick={() => navigate("/settings")}>
+      <button type="button" onClick={() => void navigate({ to: "/settings" })}>
         To Settings
       </button>
-      <button type="button" onClick={() => navigate("/play/1")}>
+      <button
+        type="button"
+        onClick={() => void navigate({ to: "/play/$sessionId", params: { sessionId: "1" } })}
+      >
         To Play
       </button>
-      <button type="button" onClick={() => navigate("/report/1", { replace: true })}>
+      <button
+        type="button"
+        onClick={() =>
+          void navigate({ to: "/report/$sessionId", params: { sessionId: "1" }, replace: true })
+        }
+      >
         To Report
       </button>
-      <button type="button" onClick={() => navigate("/")}>
+      <button type="button" onClick={() => void navigate({ to: "/" })}>
         To Home
       </button>
     </div>
   );
 }
 
-function renderWithTransition(
-  initialPath = "/",
-  mounts?: { home?: () => void; play?: () => void },
-) {
-  return render(
-    <MemoryRouter initialEntries={[initialPath]}>
+function buildTestRouter(initialPath = "/", mounts?: { home?: () => void; play?: () => void }) {
+  const rootRoute = createRootRoute({
+    component: () => (
       <PageTransition>
-        {(loc) => (
-          <Routes location={loc}>
-            <Route path="/" element={<NavPage label="Home" onMount={mounts?.home} />} />
-            <Route path="/stats" element={<NavPage label="Stats" />} />
-            <Route path="/settings" element={<NavPage label="Settings" />} />
-            <Route path="/play/:id" element={<NavPage label="Play" onMount={mounts?.play} />} />
-            <Route path="/report/:id" element={<NavPage label="Report" />} />
-          </Routes>
-        )}
+        <Outlet />
       </PageTransition>
-    </MemoryRouter>,
-  );
+    ),
+  });
+  const homeRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    component: () => <NavPage label="Home" onMount={mounts?.home} />,
+  });
+  const statsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/stats",
+    component: () => <NavPage label="Stats" />,
+  });
+  const settingsRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/settings",
+    component: () => <NavPage label="Settings" />,
+  });
+  const playRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/play/$sessionId",
+    component: () => <NavPage label="Play" onMount={mounts?.play} />,
+  });
+  const reportRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/report/$sessionId",
+    component: () => <NavPage label="Report" />,
+  });
+
+  const tree = rootRoute.addChildren([
+    homeRoute,
+    statsRoute,
+    settingsRoute,
+    playRoute,
+    reportRoute,
+  ]);
+
+  return createRouter({
+    routeTree: tree,
+    history: createMemoryHistory({ initialEntries: [initialPath] }),
+  });
 }
 
-describe("PageTransition", () => {
+describe("PageTransition (TanStack Router)", () => {
   const origAnimate = HTMLElement.prototype.animate;
   const origMatchMedia = window.matchMedia;
 
@@ -68,32 +111,33 @@ describe("PageTransition", () => {
     window.matchMedia = origMatchMedia;
   });
 
-  it("navigates immediately when element.animate is undefined (jsdom)", () => {
+  it("navigates immediately when element.animate is undefined (jsdom)", async () => {
     // @ts-expect-error testing missing WAAPI in jsdom
     HTMLElement.prototype.animate = undefined;
     const playMount = vi.fn();
 
-    renderWithTransition("/", { play: playMount });
-    expect(screen.getByText("Home")).toBeInTheDocument();
+    const router = buildTestRouter("/", { play: playMount });
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(screen.getByText("Home")).toBeInTheDocument());
 
     act(() => {
       screen.getByRole("button", { name: "To Play" }).click();
     });
 
-    expect(screen.getByText("Play")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Play")).toBeInTheDocument());
     expect(screen.queryByText("Home")).not.toBeInTheDocument();
     expect(playMount).toHaveBeenCalledTimes(1);
 
     act(() => {
       screen.getByRole("button", { name: "To Report" }).click();
     });
-    expect(screen.getByText("Report")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Report")).toBeInTheDocument());
     expect(screen.queryByText("Play")).not.toBeInTheDocument();
 
     act(() => {
       screen.getByRole("button", { name: "To Home" }).click();
     });
-    expect(screen.getByText("Home")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Home")).toBeInTheDocument());
     expect(screen.queryByText("Report")).not.toBeInTheDocument();
   });
 
@@ -120,13 +164,15 @@ describe("PageTransition", () => {
     }) as typeof HTMLElement.prototype.animate;
 
     const playMount = vi.fn();
-    renderWithTransition("/", { play: playMount });
+    const router = buildTestRouter("/", { play: playMount });
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(screen.getByText("Home")).toBeInTheDocument());
 
-    // Tab switch Home -> Stats: 150ms opacity crossfade, no translateX slide
+    // Tab switch Home -> Stats: 150ms opacity crossfade
     act(() => {
       screen.getByRole("button", { name: "To Stats" }).click();
     });
-    expect(animateCalls).toHaveLength(2);
+    await waitFor(() => expect(animateCalls).toHaveLength(2));
     expect(animateCalls[0]?.keyframes).toEqual({ opacity: [0, 1] });
     expect(animateCalls[0]?.options).toMatchObject({
       duration: 150,
@@ -152,7 +198,7 @@ describe("PageTransition", () => {
     act(() => {
       screen.getByRole("button", { name: "To Settings" }).click();
     });
-    expect(animateCalls).toHaveLength(2);
+    await waitFor(() => expect(animateCalls).toHaveLength(2));
     expect(animateCalls[0]?.options).toMatchObject({ duration: 150 });
     await act(async () => {
       resolvers.splice(0).forEach((r) => r());
@@ -166,7 +212,7 @@ describe("PageTransition", () => {
     act(() => {
       screen.getByRole("button", { name: "To Play" }).click();
     });
-    expect(animateCalls).toHaveLength(3);
+    await waitFor(() => expect(animateCalls).toHaveLength(3));
     expect(animateCalls[0]?.options).toMatchObject({
       duration: 480,
       easing: "cubic-bezier(.3,.75,.1,1)",
@@ -181,7 +227,6 @@ describe("PageTransition", () => {
       await Promise.resolve();
     });
 
-    // Outgoing unmounted, incoming still mounted once without re-running effect
     expect(screen.getByText("Play")).toBeInTheDocument();
     expect(screen.queryByText("Settings")).not.toBeInTheDocument();
     expect(playMount).toHaveBeenCalledTimes(1);
@@ -194,7 +239,7 @@ describe("PageTransition", () => {
     act(() => {
       screen.getByRole("button", { name: "To Home" }).click();
     });
-    expect(animateCalls).toHaveLength(3);
+    await waitFor(() => expect(animateCalls).toHaveLength(3));
     expect(animateCalls[0]?.options).toMatchObject({
       duration: 420,
       easing: "cubic-bezier(.3,.75,.1,1)",
@@ -210,7 +255,7 @@ describe("PageTransition", () => {
     expect(screen.queryByText("Play")).not.toBeInTheDocument();
   });
 
-  it("navigates instantly when prefers-reduced-motion is reduce", () => {
+  it("navigates instantly when prefers-reduced-motion is reduce", async () => {
     const animateSpy = vi.fn();
     HTMLElement.prototype.animate = animateSpy as unknown as typeof HTMLElement.prototype.animate;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -220,13 +265,16 @@ describe("PageTransition", () => {
       removeEventListener: vi.fn(),
     })) as unknown as typeof window.matchMedia;
 
-    renderWithTransition("/");
+    const router = buildTestRouter("/");
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(screen.getByText("Home")).toBeInTheDocument());
+
     act(() => {
       screen.getByRole("button", { name: "To Play" }).click();
     });
 
+    await waitFor(() => expect(screen.getByText("Play")).toBeInTheDocument());
     expect(animateSpy).not.toHaveBeenCalled();
-    expect(screen.getByText("Play")).toBeInTheDocument();
     expect(screen.queryByText("Home")).not.toBeInTheDocument();
   });
 });

@@ -1,8 +1,8 @@
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AttemptRecord, SessionRecord } from "@/db";
-import { StatsPage } from "@/pages/StatsPage";
+import { createAppRouter } from "@/router";
 
 const sessionsMock = vi.fn<() => Promise<SessionRecord[]>>();
 const attemptsMock = vi.fn<() => Promise<AttemptRecord[]>>();
@@ -20,14 +20,8 @@ vi.mock("@/db", async (importOriginal) => {
 });
 
 function renderStats() {
-  return render(
-    <MemoryRouter initialEntries={["/stats"]}>
-      <Routes>
-        <Route path="/stats" element={<StatsPage />} />
-        <Route path="/" element={<div>Home</div>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  const router = createAppRouter(createMemoryHistory({ initialEntries: ["/stats"] }));
+  return render(<RouterProvider router={router} />);
 }
 
 describe("Squared StatsPage (Progress)", () => {

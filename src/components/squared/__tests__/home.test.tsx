@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HomePage } from "@/pages/HomePage";
+import { createAppRouter } from "@/router";
 import { useActiveSessionStore } from "@/stores/session";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -20,15 +20,13 @@ vi.mock("@/db", async (importOriginal) => {
   };
 });
 
-function renderHome() {
-  return render(
-    <MemoryRouter initialEntries={["/"]}>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/play/:sessionId" element={<div>Play Screen</div>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+async function renderHome() {
+  const router = createAppRouter(createMemoryHistory({ initialEntries: ["/"] }));
+  const result = render(<RouterProvider router={router} />);
+  await act(async () => {
+    await router.load();
+  });
+  return result;
 }
 
 describe("Squared HomePage & Sheet Options", () => {
@@ -51,7 +49,7 @@ describe("Squared HomePage & Sheet Options", () => {
     const startSpy = vi.fn().mockResolvedValue("sess-new");
     useActiveSessionStore.setState({ startNewSession: startSpy });
 
-    renderHome();
+    await renderHome();
 
     expect(screen.getByRole("button", { name: "Table of 11" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Table of 19" })).toBeInTheDocument();
@@ -70,8 +68,8 @@ describe("Squared HomePage & Sheet Options", () => {
     );
   });
 
-  it("switches subjects, shows level mode under level rows, and edits sheet options", () => {
-    renderHome();
+  it("switches subjects, shows level mode under level rows, and edits sheet options", async () => {
+    await renderHome();
 
     fireEvent.click(screen.getByRole("tab", { name: "Algebra" }));
     fireEvent.click(screen.getByRole("button", { name: /Medium/i }));
@@ -88,9 +86,9 @@ describe("Squared HomePage & Sheet Options", () => {
     expect(screen.getByText(/20s each/)).toBeInTheDocument();
   });
 
-  it("shows onboarding cover when onboardingDone is false", () => {
+  it("shows onboarding cover when onboardingDone is false", async () => {
     useSettingsStore.setState({ onboardingDone: false });
-    renderHome();
+    await renderHome();
     expect(screen.getByText("Welcome to Sumdash")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));

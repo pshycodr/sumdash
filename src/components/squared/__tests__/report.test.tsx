@@ -1,8 +1,8 @@
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttemptRecord, SessionRecord } from "@/db";
-import { ReportPage } from "@/pages/ReportPage";
+import { createAppRouter } from "@/router";
 import { useActiveSessionStore } from "@/stores/session";
 
 const getSessionWithAttemptsMock = vi.fn();
@@ -62,15 +62,8 @@ const sampleAttempts: AttemptRecord[] = [
 ];
 
 function renderReport(id = "rep-1") {
-  return render(
-    <MemoryRouter initialEntries={[`/report/${id}`]}>
-      <Routes>
-        <Route path="/report/:sessionId" element={<ReportPage />} />
-        <Route path="/play/:sessionId" element={<div>Play Screen</div>} />
-        <Route path="/" element={<div>Home Screen</div>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  const router = createAppRouter(createMemoryHistory({ initialEntries: [`/report/${id}`] }));
+  return render(<RouterProvider router={router} />);
 }
 
 describe("Squared ReportPage (Marked sheet)", () => {

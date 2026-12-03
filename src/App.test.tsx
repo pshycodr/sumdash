@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import App from "./App";
 
 describe("App", () => {
-  it("renders app name", () => {
+  it("renders app name", async () => {
     render(<App />);
-    expect(screen.getByText("Sumdash")).toBeInTheDocument();
+    expect(await screen.findByText("Sumdash")).toBeInTheDocument();
   });
 });

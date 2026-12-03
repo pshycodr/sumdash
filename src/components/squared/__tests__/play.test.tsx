@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { fraction } from "mathjs";
-import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Problem } from "@/engine";
-import { PlayPage } from "@/pages/PlayPage";
+import { createAppRouter } from "@/router";
 import { useActiveSessionStore } from "@/stores/session";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -49,16 +49,13 @@ function seedActiveSession(problems: Problem[], timeLimitMs: number | null = nul
   });
 }
 
-function renderPlay() {
-  return render(
-    <MemoryRouter initialEntries={["/play/sess-1"]}>
-      <Routes>
-        <Route path="/play/:sessionId" element={<PlayPage />} />
-        <Route path="/report/:sessionId" element={<div>Report Screen</div>} />
-        <Route path="/" element={<div>Home Screen</div>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+async function renderPlay() {
+  const router = createAppRouter(createMemoryHistory({ initialEntries: ["/play/sess-1"] }));
+  const result = render(<RouterProvider router={router} />);
+  await act(async () => {
+    await router.load();
+  });
+  return result;
 }
 
 describe("Squared PlayPage & Keypads", () => {
@@ -86,7 +83,7 @@ describe("Squared PlayPage & Keypads", () => {
       }),
     ]);
 
-    renderPlay();
+    await renderPlay();
 
     // Submit empty -> unreadable
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
@@ -105,6 +102,7 @@ describe("Squared PlayPage & Keypads", () => {
       result: "correct",
       userInput: "56",
     });
+    await screen.findByText("Spot on!");
 
     // Advance to question 2
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
@@ -115,14 +113,14 @@ describe("Squared PlayPage & Keypads", () => {
     await waitFor(() => expect(screen.getByText("2 in a row")).toBeInTheDocument());
   });
 
-  it("renders expression, inequality, and roots keypads with extra rows", () => {
+  it("renders expression, inequality, and roots keypads with extra rows", async () => {
     seedActiveSession([
       makeProblem({
         prompt: "Expand 2(x + 3)",
         answer: { kind: "expression", target: "2x + 6", rule: "expanded" },
       }),
     ]);
-    const { unmount } = renderPlay();
+    const { unmount } = await renderPlay();
     expect(screen.getByRole("button", { name: "Squared" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "b" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "a" })).toBeInTheDocument();
@@ -134,7 +132,7 @@ describe("Squared PlayPage & Keypads", () => {
         answer: { kind: "inequality", op: ">", boundary: fraction(3) },
       }),
     ]);
-    const r2 = renderPlay();
+    const r2 = await renderPlay();
     expect(screen.getByRole("button", { name: "Greater than" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Less than or equal" })).toBeInTheDocument();
     r2.unmount();
@@ -145,7 +143,7 @@ describe("Squared PlayPage & Keypads", () => {
         answer: { kind: "roots", values: [fraction(-3), fraction(3)] },
       }),
     ]);
-    renderPlay();
+    await renderPlay();
     expect(screen.getByRole("button", { name: "Comma" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Plus or minus" })).toBeInTheDocument();
   });
@@ -161,7 +159,7 @@ describe("Squared PlayPage & Keypads", () => {
         answer: { kind: "completeSquare", p: fraction(3), q: fraction(-4) },
       }),
     ]);
-    renderPlay();
+    await renderPlay();
 
     expect(screen.getByText("x =")).toBeInTheDocument();
     expect(screen.getByText("y =")).toBeInTheDocument();
@@ -170,13 +168,14 @@ describe("Squared PlayPage & Keypads", () => {
     fireEvent.click(screen.getByRole("button", { name: "2" }));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     await waitFor(() => expect(saveAttemptMock).toHaveBeenCalledTimes(1));
+    await screen.findByText("Spot on!");
 
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
-    expect(screen.getByText("p =")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("p =")).toBeInTheDocument());
     expect(screen.getByText("q =")).toBeInTheDocument();
   });
 
-  it("opens Pause and End sheet covers", () => {
+  it("opens Pause and End sheet covers", async () => {
     seedActiveSession([
       makeProblem({
         category: "tables",
@@ -184,7 +183,7 @@ describe("Squared PlayPage & Keypads", () => {
         answer: { kind: "number", value: fraction(12) },
       }),
     ]);
-    renderPlay();
+    await renderPlay();
 
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(screen.getByText("Paused")).toBeInTheDocument();
