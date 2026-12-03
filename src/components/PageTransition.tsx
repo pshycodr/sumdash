@@ -95,7 +95,7 @@ export function PageTransition({ children }: { children: (location: Location) =>
     if (
       !canUseWaapi(incomingEl) ||
       !canUseWaapi(outgoingEl) ||
-      !canUseWaapi(veilEl) ||
+      (direction !== "tab" && !canUseWaapi(veilEl)) ||
       prefersReducedMotion()
     ) {
       setOutgoing(null);
@@ -104,38 +104,52 @@ export function PageTransition({ children }: { children: (location: Location) =>
     }
 
     const id = ++transitionIdRef.current;
+    const isTab = direction === "tab";
     const isForward = direction === "forward";
-    const duration = isForward ? 480 : 420;
+    const duration = isTab ? 150 : isForward ? 480 : 420;
     const timing: KeyframeAnimationOptions = { duration, easing: PUSH_EASE, fill: "both" };
 
-    incomingEl.style.willChange = "transform";
-    outgoingEl.style.willChange = "transform";
     incomingEl.style.pointerEvents = "none";
     outgoingEl.style.pointerEvents = "none";
+    if (!isTab) {
+      incomingEl.style.willChange = "transform";
+      outgoingEl.style.willChange = "transform";
+    }
 
-    const anims: Animation[] = isForward
+    const anims: Animation[] = isTab
       ? [
           incomingEl.animate(
-            {
-              transform: ["translateX(100%)", "translateX(0)"],
-              boxShadow: [PUSH_SHADOW, PUSH_SHADOW],
-            },
-            timing,
+            { opacity: [0, 1] },
+            { duration: 150, easing: "ease-out", fill: "both" },
           ),
-          outgoingEl.animate({ transform: ["translateX(0)", "translateX(-24%)"] }, timing),
-          veilEl.animate({ opacity: [0, 0.28] }, timing),
-        ]
-      : [
           outgoingEl.animate(
-            {
-              transform: ["translateX(0)", "translateX(100%)"],
-              boxShadow: [PUSH_SHADOW, PUSH_SHADOW],
-            },
-            timing,
+            { opacity: [1, 0] },
+            { duration: 150, easing: "ease-in", fill: "both" },
           ),
-          incomingEl.animate({ transform: ["translateX(-24%)", "translateX(0)"] }, timing),
-          veilEl.animate({ opacity: [0.28, 0] }, timing),
-        ];
+        ]
+      : isForward
+        ? [
+            incomingEl.animate(
+              {
+                transform: ["translateX(100%)", "translateX(0)"],
+                boxShadow: [PUSH_SHADOW, PUSH_SHADOW],
+              },
+              timing,
+            ),
+            outgoingEl.animate({ transform: ["translateX(0)", "translateX(-24%)"] }, timing),
+            veilEl!.animate({ opacity: [0, 0.28] }, timing),
+          ]
+        : [
+            outgoingEl.animate(
+              {
+                transform: ["translateX(0)", "translateX(100%)"],
+                boxShadow: [PUSH_SHADOW, PUSH_SHADOW],
+              },
+              timing,
+            ),
+            incomingEl.animate({ transform: ["translateX(-24%)", "translateX(0)"] }, timing),
+            veilEl!.animate({ opacity: [0.28, 0] }, timing),
+          ];
 
     runningAnimsRef.current = anims;
 
@@ -150,6 +164,7 @@ export function PageTransition({ children }: { children: (location: Location) =>
   }, [outgoing, direction]);
 
   const isAnimating = outgoing !== null && direction !== "none";
+  const isTab = direction === "tab";
   const isForward = direction === "forward";
 
   return (
@@ -161,13 +176,13 @@ export function PageTransition({ children }: { children: (location: Location) =>
         style={{
           position: "absolute",
           inset: 0,
-          zIndex: isAnimating ? (isForward ? 3 : 1) : 1,
+          zIndex: isAnimating ? (isTab || isForward ? 3 : 1) : 1,
         }}
       >
         {children(active.location)}
       </div>
 
-      {isAnimating && (
+      {isAnimating && !isTab && (
         <div
           ref={veilRef}
           data-layer="veil"
@@ -191,7 +206,7 @@ export function PageTransition({ children }: { children: (location: Location) =>
           style={{
             position: "absolute",
             inset: 0,
-            zIndex: isForward ? 1 : 3,
+            zIndex: isTab || isForward ? 1 : 3,
           }}
         >
           {children(outgoing.location)}
