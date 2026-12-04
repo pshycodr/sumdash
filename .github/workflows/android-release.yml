@@ -31,7 +31,12 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Generate Android assets
-        run: bunx capacitor-assets generate --android --splashBackgroundColor '#10162b' --splashBackgroundColorDark '#10162b'
+        run: |
+          bunx capacitor-assets generate --android --assetPath assets \
+            --iconBackgroundColor '#1F2A93' \
+            --iconBackgroundColorDark '#1F2A93' \
+            --splashBackgroundColor '#1F2A93' \
+            --splashBackgroundColorDark '#1F2A93'
 
       - name: Build web app
         run: bun run build
