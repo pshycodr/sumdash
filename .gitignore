@@ -48,11 +48,6 @@ android/app/src/main/assets/public
 android/app/src/main/assets/capacitor.config.json
 android/app/src/main/assets/capacitor.plugins.json
 
-# Generated assets and reports
-android/app/src/main/res/mipmap-*/
-android/app/src/main/res/drawable*/
-assets/icon.png
-assets/splash.png
 
 archive
 
