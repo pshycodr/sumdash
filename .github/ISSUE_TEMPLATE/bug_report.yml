@@ -1,0 +1,93 @@
+name: Bug Report
+description: Report a problem with Sumdash
+title: "[Bug]: "
+labels:
+  - bug
+  - triage
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        Before submitting, please search existing issues:
+        https://github.com/pshycodr/sumdash/issues
+
+  - type: dropdown
+    id: feature-area
+    attributes:
+      label: Where did this happen?
+      options:
+        - Practise (Home / Notebooks / Sheet options)
+        - Sheet & Keypad (Play)
+        - Marked Sheet & Worked Steps (Report)
+        - Progress (Calendar / Charts / Stats)
+        - Settings & Backup / Import
+        - Theme (Day / Night) or Page Transitions
+        - Other (specify in description)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Affected math topic (if applicable)
+      options:
+        - Tables
+        - Arithmetic / Mixed
+        - BODMAS
+        - Algebra
+        - Fractions / Decimals / Percentages
+        - Not topic-specific / general
+    validations:
+      required: true
+
+  - type: input
+    id: app-version
+    attributes:
+      label: App version & Android device
+      description: >
+        e.g. "v0.1.0 on Pixel 7 (Android 14)". You can find the app version at
+        the bottom of Settings.
+      placeholder: "v0.1.0 on Pixel 7 (Android 14)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, kept as minimal as possible.
+      placeholder: |
+        1. Open Sumdash and select Algebra -> Medium
+        2. Tap Start sheet
+        3. Enter an answer and tap Submit
+    validations:
+      required: true
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or screen recording
+      description: >
+        Drag and drop an image or video here — this helps a lot for
+        UI or keypad issues.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this has not already been reported.
+          required: true
