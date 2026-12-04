@@ -16,7 +16,8 @@
     "android:run": "bun run android:sync && bunx cap run android",
     "android:open": "bunx cap open android",
     "android:apk:rel": "bun run android:sync && cd android && sh ./release-apk.sh",
-    "android:apk:dbug": "bun run android:sync && cd android && ./gradlew assembleDebug"
+    "android:apk:dbug": "bun run android:sync && cd android && ./gradlew assembleDebug",
+    "prepare": "husky"
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "^8.0.1",
@@ -63,7 +64,9 @@
     "@vitejs/plugin-react": "^6.3.0",
     "better-sqlite3": "^13.2.0",
     "drizzle-kit": "^0.31.11",
+    "husky": "^9.1.7",
     "jsdom": "^31.0.1",
+    "lint-staged": "^17.6.3",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.94.0",
     "playwright": "^1.65.1",
@@ -71,6 +74,15 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": [
+      "oxlint --fix",
+      "oxfmt"
+    ],
+    "*.{json,md,mdx,css}": [
+      "oxfmt"
+    ]
   },
   "intent": {
     "skills": [
