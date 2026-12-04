@@ -1,0 +1,16 @@
+Sumdash is a fast, offline mental math practice app for Android with a notebook-inspired interface.
+
+Topics and levels:
+- Tables: Two-digit x single-digit multiplication across decades 11-99, with per-fact table picking
+- Mixed Arithmetic: Products, squares, division, and missing factors across 4 levels
+- Big Numbers: Mental math with numbers from 101 to 150
+- BODMAS: Nested brackets, order of operations, and powers across 4 stages
+- Algebra: Linear equations, expanding, factorising, inequalities, completing the square, and quadratics
+
+Practice and review:
+- Custom keypads tailored to numbers, expressions, inequalities, roots, and coordinate pairs
+- Fixed-count (10, 25, 50, 100 sums) or endless sheets with optional per-question timers
+- Worked step-by-step solutions, mistake review sheets, and 3x weak-sums drills
+- Local SQLite storage with a 12-week practice calendar, median speed chart, and daily goal streaks
+- White, Night, and System themes, plus JSON backup export and import
+- 100% offline with no ads, accounts, or tracking

@@ -1,0 +1,7 @@
+v1.0.0:
+- Five math topics: Tables (11-99), Mixed Arithmetic, Big Numbers (101-150), BODMAS, and Algebra
+- Custom numeric and algebra keypads with symbolic answer checking
+- Fixed and endless sheets with optional timers, instant check, auto-advance, and haptics
+- Worked step-by-step solutions, mistake review, and weak-sums drills
+- 12-week practice calendar, speed charts, and daily streaks in local SQLite
+- White, Night, and System themes with JSON backup export and import
