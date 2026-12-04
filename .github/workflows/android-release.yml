@@ -28,21 +28,13 @@ jobs:
           java-version: "21"
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Generate Android assets
-        run: |
-          bunx capacitor-assets generate --android --assetPath assets \
-            --iconBackgroundColor '#1F2A93' \
-            --iconBackgroundColorDark '#1F2A93' \
-            --splashBackgroundColor '#1F2A93' \
-            --splashBackgroundColorDark '#1F2A93'
+        run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Build web app
-        run: bun run build
+        run: bun run build:android
 
       - name: Sync Capacitor
-        run: bunx cap sync android
+        run: bunx --bun cap sync android
 
       - name: Set release tag
         id: tag
@@ -76,6 +68,10 @@ jobs:
             -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
 
+      - name: Remove signing key
+        if: always()
+        run: rm -f android/sumdash-release.jks
+
       - name: Verify APK
         run: |
           APK="android/app/build/outputs/apk/release/app-release.apk"
@@ -100,7 +96,9 @@ jobs:
             exit 1
           fi
 
-          "$APKSIGNER" verify --verbose "$APK"
+          # The certificate SHA-256 digest printed here is the value for
+          # AllowedAPKSigningKeys in the F-Droid metadata
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
 
       - name: Generate APK checksum
         run: |
