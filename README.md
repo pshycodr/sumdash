@@ -14,9 +14,9 @@
 </div>
 
 <div align="center">
-  <a href="https://f-droid.org/packages/site.aroy.sumdash/">
+  <!--<a href="https://f-droid.org/packages/site.aroy.sumdash/">
     <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">
-  </a>
+  </a>-->
   <a href="https://github.com/pshycodr/sumdash/releases/latest">
     <img src="https://raw.githubusercontent.com/rubenpgrady/get-it-on-github/refs/heads/main/get-it-on-github.png" alt="Get it on GitHub" height="80">
   </a>
