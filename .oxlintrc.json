@@ -1,9 +1,13 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": ["design/**", "android/**", "dist/**"],
+  "ignorePatterns": ["design/**", "android/**", "dist/**", "archive/**"],
   "plugins": ["react", "typescript", "oxc"],
+  "env": {
+    "browser": true
+  },
   "rules": {
     "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
   }
 }
