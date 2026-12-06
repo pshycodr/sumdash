@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { fraction } from "mathjs";
@@ -192,5 +194,127 @@ describe("Squared PlayPage & Keypads", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "End this sheet" }));
     expect(screen.getByText("End this sheet?")).toBeInTheDocument();
+  });
+});
+
+describe("Squared PlayPage text wrapping & overflow", () => {
+  let styleEl: HTMLStyleElement | null = null;
+
+  beforeEach(() => {
+    const css = fs.readFileSync(path.resolve(process.cwd(), "src/styles/squared.css"), "utf8");
+    styleEl = document.createElement("style");
+    styleEl.textContent = css;
+    document.head.appendChild(styleEl);
+  });
+
+  afterEach(() => {
+    cleanup();
+    useActiveSessionStore.getState().clearSession();
+    if (styleEl) {
+      styleEl.remove();
+      styleEl = null;
+    }
+  });
+
+  it("wraps long algebra question, answer, and wrong-answer hint without horizontal overflow", async () => {
+    seedActiveSession([
+      makeProblem({
+        category: "algebra",
+        problemType: "expand",
+        prompt: "Expand (2x + 3)(x − 5)",
+        answer: { kind: "expression", target: "2x^2 - 7x - 15", rule: "expanded" },
+      }),
+    ]);
+
+    const { container } = await renderPlay();
+
+    const questionEl = container.querySelector(".question") as HTMLElement;
+    expect(questionEl).toBeInTheDocument();
+    const questionStyle = getComputedStyle(questionEl);
+    expect(questionStyle.whiteSpace).toBe("normal");
+    expect(["anywhere", "break-word"]).toContain(questionStyle.overflowWrap);
+
+    const answerHandEl = container.querySelector(".answer > .hand") as HTMLElement;
+    expect(answerHandEl).toBeInTheDocument();
+    const answerHandStyle = getComputedStyle(answerHandEl);
+    expect(answerHandStyle.whiteSpace).toBe("normal");
+    expect(["anywhere", "break-word"]).toContain(answerHandStyle.overflowWrap);
+
+    // Submit a wrong answer to trigger the .fix wrong-answer hint
+    fireEvent.click(screen.getByRole("button", { name: "1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(container.querySelector(".fix")).toBeInTheDocument());
+
+    const afterEl = container.querySelector(".after") as HTMLElement;
+    const afterStyle = getComputedStyle(afterEl);
+    expect(afterStyle.height).toBe("auto");
+
+    const fixEl = container.querySelector(".fix") as HTMLElement;
+    const fixStyle = getComputedStyle(fixEl);
+    expect(fixStyle.flexWrap).toBe("wrap");
+
+    const correctEl = container.querySelector(".correct") as HTMLElement;
+    const correctStyle = getComputedStyle(correctEl);
+    expect(correctStyle.whiteSpace).toBe("normal");
+    expect(["anywhere", "break-word"]).toContain(correctStyle.overflowWrap);
+
+    const hintSpans = container.querySelectorAll(".fix p span");
+    expect(hintSpans.length).toBeGreaterThan(0);
+    for (const span of hintSpans) {
+      const spanStyle = getComputedStyle(span);
+      expect(spanStyle.width).not.toBe("max-content");
+      expect(spanStyle.whiteSpace).toBe("normal");
+      expect(spanStyle.maxWidth).toBe("100%");
+    }
+  });
+
+  it("wraps long BODMAS and Tables wrong-answer hints and questions cleanly", async () => {
+    seedActiveSession([
+      makeProblem({
+        category: "bodmas",
+        problemType: "bodmas",
+        prompt: "12 + 3 × (8 − 4)",
+        answer: { kind: "number", value: fraction(24) },
+      }),
+      makeProblem({
+        category: "tables",
+        problemType: "tables",
+        prompt: "12 × 13",
+        answer: { kind: "number", value: fraction(156) },
+      }),
+    ]);
+
+    const { container } = await renderPlay();
+
+    // BODMAS question
+    const bodmasQuestion = container.querySelector(".question") as HTMLElement;
+    expect(getComputedStyle(bodmasQuestion).whiteSpace).toBe("normal");
+
+    fireEvent.click(screen.getByRole("button", { name: "9" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(container.querySelector(".fix")).toBeInTheDocument());
+
+    const bodmasFix = container.querySelector(".fix") as HTMLElement;
+    expect(getComputedStyle(bodmasFix).flexWrap).toBe("wrap");
+    const bodmasHints = container.querySelectorAll(".fix p span");
+    expect(bodmasHints.length).toBeGreaterThan(0);
+    expect(getComputedStyle(bodmasHints[0] as HTMLElement).width).not.toBe("max-content");
+
+    // Advance to Tables question
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(container.querySelector(".question")).toHaveTextContent("12 × 13"));
+
+    fireEvent.click(screen.getByRole("button", { name: "9" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(container.querySelector(".fix")).toBeInTheDocument());
+
+    const tablesHints = container.querySelectorAll(".fix p span");
+    expect(tablesHints.length).toBeGreaterThan(0);
+    for (const span of tablesHints) {
+      const spanStyle = getComputedStyle(span);
+      expect(spanStyle.width).not.toBe("max-content");
+      expect(spanStyle.whiteSpace).toBe("normal");
+    }
   });
 });
