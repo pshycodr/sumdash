@@ -8,150 +8,150 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from "./routes/__root";
-import { Route as IndexRouteImport } from "./routes/index";
-import { Route as SettingsRouteImport } from "./routes/settings";
-import { Route as StatsRouteImport } from "./routes/stats";
-import { Route as PlaySessionIdRouteImport } from "./routes/play/$sessionId";
-import { Route as ReportSessionIdRouteImport } from "./routes/report/$sessionId";
-import { Route as SetupCategoryIdRouteImport } from "./routes/setup/$categoryId";
+import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as StatsRouteImport } from './routes/stats'
+import { Route as PlaySessionIdRouteImport } from './routes/play/$sessionId'
+import { Route as ReportSessionIdRouteImport } from './routes/report/$sessionId'
+import { Route as SetupCategoryIdRouteImport } from './routes/setup/$categoryId'
 
 const IndexRoute = IndexRouteImport.update({
-  id: "/",
-  path: "/",
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
-  id: "/settings",
-  path: "/settings",
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const StatsRoute = StatsRouteImport.update({
-  id: "/stats",
-  path: "/stats",
+  id: '/stats',
+  path: '/stats',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const PlaySessionIdRoute = PlaySessionIdRouteImport.update({
-  id: "/play/$sessionId",
-  path: "/play/$sessionId",
+  id: '/play/$sessionId',
+  path: '/play/$sessionId',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const ReportSessionIdRoute = ReportSessionIdRouteImport.update({
-  id: "/report/$sessionId",
-  path: "/report/$sessionId",
+  id: '/report/$sessionId',
+  path: '/report/$sessionId',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const SetupCategoryIdRoute = SetupCategoryIdRouteImport.update({
-  id: "/setup/$categoryId",
-  path: "/setup/$categoryId",
+  id: '/setup/$categoryId',
+  path: '/setup/$categoryId',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 
 export interface FileRoutesByFullPath {
-  "/": typeof IndexRoute;
-  "/settings": typeof SettingsRoute;
-  "/stats": typeof StatsRoute;
-  "/play/$sessionId": typeof PlaySessionIdRoute;
-  "/report/$sessionId": typeof ReportSessionIdRoute;
-  "/setup/$categoryId": typeof SetupCategoryIdRoute;
+  '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/stats': typeof StatsRoute
+  '/play/$sessionId': typeof PlaySessionIdRoute
+  '/report/$sessionId': typeof ReportSessionIdRoute
+  '/setup/$categoryId': typeof SetupCategoryIdRoute
 }
 export interface FileRoutesByTo {
-  "/": typeof IndexRoute;
-  "/settings": typeof SettingsRoute;
-  "/stats": typeof StatsRoute;
-  "/play/$sessionId": typeof PlaySessionIdRoute;
-  "/report/$sessionId": typeof ReportSessionIdRoute;
-  "/setup/$categoryId": typeof SetupCategoryIdRoute;
+  '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/stats': typeof StatsRoute
+  '/play/$sessionId': typeof PlaySessionIdRoute
+  '/report/$sessionId': typeof ReportSessionIdRoute
+  '/setup/$categoryId': typeof SetupCategoryIdRoute
 }
 export interface FileRoutesById {
-  __root__: typeof rootRouteImport;
-  "/": typeof IndexRoute;
-  "/settings": typeof SettingsRoute;
-  "/stats": typeof StatsRoute;
-  "/play/$sessionId": typeof PlaySessionIdRoute;
-  "/report/$sessionId": typeof ReportSessionIdRoute;
-  "/setup/$categoryId": typeof SetupCategoryIdRoute;
+  __root__: typeof rootRouteImport
+  '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/stats': typeof StatsRoute
+  '/play/$sessionId': typeof PlaySessionIdRoute
+  '/report/$sessionId': typeof ReportSessionIdRoute
+  '/setup/$categoryId': typeof SetupCategoryIdRoute
 }
 export interface FileRouteTypes {
-  fileRoutesByFullPath: FileRoutesByFullPath;
+  fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | "/"
-    | "/settings"
-    | "/stats"
-    | "/play/$sessionId"
-    | "/report/$sessionId"
-    | "/setup/$categoryId";
-  fileRoutesByTo: FileRoutesByTo;
+    | '/'
+    | '/settings'
+    | '/stats'
+    | '/play/$sessionId'
+    | '/report/$sessionId'
+    | '/setup/$categoryId'
+  fileRoutesByTo: FileRoutesByTo
   to:
-    | "/"
-    | "/settings"
-    | "/stats"
-    | "/play/$sessionId"
-    | "/report/$sessionId"
-    | "/setup/$categoryId";
+    | '/'
+    | '/settings'
+    | '/stats'
+    | '/play/$sessionId'
+    | '/report/$sessionId'
+    | '/setup/$categoryId'
   id:
-    | "__root__"
-    | "/"
-    | "/settings"
-    | "/stats"
-    | "/play/$sessionId"
-    | "/report/$sessionId"
-    | "/setup/$categoryId";
-  fileRoutesById: FileRoutesById;
+    | '__root__'
+    | '/'
+    | '/settings'
+    | '/stats'
+    | '/play/$sessionId'
+    | '/report/$sessionId'
+    | '/setup/$categoryId'
+  fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute;
-  SettingsRoute: typeof SettingsRoute;
-  StatsRoute: typeof StatsRoute;
-  PlaySessionIdRoute: typeof PlaySessionIdRoute;
-  ReportSessionIdRoute: typeof ReportSessionIdRoute;
-  SetupCategoryIdRoute: typeof SetupCategoryIdRoute;
+  IndexRoute: typeof IndexRoute
+  SettingsRoute: typeof SettingsRoute
+  StatsRoute: typeof StatsRoute
+  PlaySessionIdRoute: typeof PlaySessionIdRoute
+  ReportSessionIdRoute: typeof ReportSessionIdRoute
+  SetupCategoryIdRoute: typeof SetupCategoryIdRoute
 }
 
-declare module "@tanstack/react-router" {
+declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    "/": {
-      id: "/";
-      path: "/";
-      fullPath: "/";
-      preLoaderRoute: typeof IndexRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/settings": {
-      id: "/settings";
-      path: "/settings";
-      fullPath: "/settings";
-      preLoaderRoute: typeof SettingsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/stats": {
-      id: "/stats";
-      path: "/stats";
-      fullPath: "/stats";
-      preLoaderRoute: typeof StatsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/play/$sessionId": {
-      id: "/play/$sessionId";
-      path: "/play/$sessionId";
-      fullPath: "/play/$sessionId";
-      preLoaderRoute: typeof PlaySessionIdRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/report/$sessionId": {
-      id: "/report/$sessionId";
-      path: "/report/$sessionId";
-      fullPath: "/report/$sessionId";
-      preLoaderRoute: typeof ReportSessionIdRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/setup/$categoryId": {
-      id: "/setup/$categoryId";
-      path: "/setup/$categoryId";
-      fullPath: "/setup/$categoryId";
-      preLoaderRoute: typeof SetupCategoryIdRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stats': {
+      id: '/stats'
+      path: '/stats'
+      fullPath: '/stats'
+      preLoaderRoute: typeof StatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/play/$sessionId': {
+      id: '/play/$sessionId'
+      path: '/play/$sessionId'
+      fullPath: '/play/$sessionId'
+      preLoaderRoute: typeof PlaySessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/report/$sessionId': {
+      id: '/report/$sessionId'
+      path: '/report/$sessionId'
+      fullPath: '/report/$sessionId'
+      preLoaderRoute: typeof ReportSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup/$categoryId': {
+      id: '/setup/$categoryId'
+      path: '/setup/$categoryId'
+      fullPath: '/setup/$categoryId'
+      preLoaderRoute: typeof SetupCategoryIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -162,7 +162,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlaySessionIdRoute: PlaySessionIdRoute,
   ReportSessionIdRoute: ReportSessionIdRoute,
   SetupCategoryIdRoute: SetupCategoryIdRoute,
-};
+}
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
-  ._addFileTypes<FileRouteTypes>();
+  ._addFileTypes<FileRouteTypes>()

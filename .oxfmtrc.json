@@ -8,5 +8,5 @@
   "trailingComma": "all",
   "arrowParens": "always",
   "endOfLine": "lf",
-  "ignorePatterns": ["design/**", "android/**", "dist/**", "archive/**"]
+  "ignorePatterns": ["design/**", "android/**", "dist/**", "archive/**", "routeTree.gen.ts"]
 }
