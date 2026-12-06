@@ -8,6 +8,13 @@ import {
   type Problem,
   reshuffleByAccuracy,
 } from "@/engine";
+import {
+  configFromSession,
+  getReviewMeta,
+  getSessionConfig,
+  saveReviewMeta,
+  saveSessionConfig,
+} from "./reviewMeta";
 import type { SessionConfig } from "./settings";
 
 type ActiveSessionState = {
@@ -103,6 +110,7 @@ export const useActiveSessionStore = create<ActiveSessionState>((set, get) => ({
       targetCount,
       timeLimitMs: config.timeLimitMs,
     });
+    saveSessionConfig(sessionId, config);
 
     set({
       session,
@@ -117,6 +125,14 @@ export const useActiveSessionStore = create<ActiveSessionState>((set, get) => ({
   startReviewSession: async (baseSession, problemIds) => {
     const problems = hydrateProblemsFromIds(problemIds);
     const sessionId = crypto.randomUUID();
+    const baseReviewMeta = getReviewMeta(baseSession.id);
+    const originalConfig =
+      baseReviewMeta?.originalConfig ??
+      getSessionConfig(baseSession.id) ??
+      configFromSession(baseSession);
+    const parentSessionId = baseReviewMeta?.parentSessionId ?? baseSession.id;
+    const reviewSessionIds = [...(baseReviewMeta?.reviewSessionIds ?? []), sessionId];
+
     const session = await createSession({
       id: sessionId,
       startedAt: Date.now(),
@@ -125,6 +141,11 @@ export const useActiveSessionStore = create<ActiveSessionState>((set, get) => ({
       mode: "fixed",
       targetCount: problems.length,
       timeLimitMs: baseSession.timeLimitMs,
+    });
+    saveReviewMeta(sessionId, {
+      parentSessionId,
+      reviewSessionIds,
+      originalConfig,
     });
     set({
       session,
