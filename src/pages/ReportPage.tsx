@@ -13,12 +13,18 @@ import {
 import { SqMissingSession } from "@/components/squared/SqMissingSession";
 import { SqShell } from "@/components/squared/SqShell";
 import { Tick } from "@/components/squared/Tick";
-import { type AttemptRecord, getSessionWithAttempts, type SessionRecord } from "@/db";
+import { type SessionRecord, getSessionWithAttempts } from "@/db";
 import { computeSessionReport } from "@/db/stats";
 import { getCategoryMeta } from "@/engine";
 import { shareText } from "@/platform/share";
+import {
+  configFromSession,
+  getReviewMeta,
+  getSessionConfig,
+  mergeReviewAttempts,
+  type MergedAttempt,
+} from "@/stores/reviewMeta";
 import { useActiveSessionStore } from "@/stores/session";
-import type { SessionConfig } from "@/stores/settings";
 
 type SheetFilter = "all" | "mistakes";
 
@@ -29,7 +35,7 @@ export function ReportPage() {
   const startReviewSession = useActiveSessionStore((s) => s.startReviewSession);
 
   const [session, setSession] = useState<SessionRecord | undefined>();
-  const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
+  const [attempts, setAttempts] = useState<MergedAttempt[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<SheetFilter>("all");
 
@@ -39,6 +45,27 @@ export function ReportPage() {
     void (async () => {
       const data = await getSessionWithAttempts(sessionId);
       if (!active) return;
+      const reviewMeta = getReviewMeta(sessionId);
+      if (reviewMeta && data.session) {
+        const [parentData, ...priorReviews] = await Promise.all([
+          getSessionWithAttempts(reviewMeta.parentSessionId),
+          ...reviewMeta.reviewSessionIds
+            .filter((id) => id !== sessionId)
+            .map((id) => getSessionWithAttempts(id)),
+        ]);
+        if (!active) return;
+        if (parentData.session && parentData.attempts.length > 0) {
+          setSession(data.session);
+          setAttempts(
+            mergeReviewAttempts(parentData.attempts, [
+              ...priorReviews.map((r) => r.attempts),
+              data.attempts,
+            ]),
+          );
+          setLoading(false);
+          return;
+        }
+      }
       setSession(data.session);
       setAttempts(data.attempts);
       setLoading(false);
@@ -86,15 +113,10 @@ export function ReportPage() {
   const maxBarMs = Math.max(1000, ...report.perQuestion.map((q) => q.timeMs));
 
   const handlePlayAgain = async () => {
-    const maxLevel = Math.max(...session.levels, 1);
-    const config: SessionConfig = {
-      category: session.category,
-      level: maxLevel,
-      levelMode: session.levels.length > 1 ? "upTo" : "single",
-      mode: session.mode,
-      targetCount: session.targetCount ?? 25,
-      timeLimitMs: session.timeLimitMs,
-    };
+    const config =
+      getReviewMeta(session.id)?.originalConfig ??
+      getSessionConfig(session.id) ??
+      configFromSession(session);
     const id = await startNewSession(config);
     void navigate({ to: "/play/$sessionId", params: { sessionId: id }, replace: true });
   };
@@ -188,10 +210,25 @@ export function ReportPage() {
 
             <ul className="marked">
               {visibleAttempts.map((a, i) => (
-                <li key={a.id} style={{ "--i": i } as CSSProperties}>
+                <li
+                  key={a.id}
+                  data-corrected={a.correctedOnRetry ? "" : undefined}
+                  style={{ "--i": i } as CSSProperties}
+                >
                   <span className="hand">
                     {showMath(a.prompt)}
-                    {a.result === "correct" ? (
+                    {a.correctedOnRetry ? (
+                      <>
+                        {a.initialUserInput && (
+                          <>
+                            {" "}
+                            <s>{showMath(a.initialUserInput)}</s>
+                          </>
+                        )}
+                        <em>{showMath(a.expectedDisplay)}</em>
+                        <span className="marked__retry">Corrected on retry</span>
+                      </>
+                    ) : a.result === "correct" ? (
                       <> = {showMath(a.expectedDisplay)}</>
                     ) : (
                       <>
