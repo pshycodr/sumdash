@@ -318,3 +318,73 @@ describe("Squared PlayPage text wrapping & overflow", () => {
     }
   });
 });
+
+describe("Squared PlayPage multi-line wrong-answer explanations", () => {
+  afterEach(() => {
+    cleanup();
+    useActiveSessionStore.getState().clearSession();
+  });
+
+  it("renders 11 × 7 wrong-answer explanation as 3 separate highlighted lines in order", async () => {
+    seedActiveSession([
+      makeProblem({
+        category: "tables",
+        problemType: "tables",
+        prompt: "11 × 7",
+        answer: { kind: "number", value: fraction(77) },
+      }),
+    ]);
+
+    const { container } = await renderPlay();
+    fireEvent.click(screen.getByRole("button", { name: "5" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(container.querySelector(".fix")).toBeInTheDocument());
+    const spans = Array.from(container.querySelectorAll(".fix p.hand span"));
+    expect(spans.map((s) => s.textContent)).toEqual(["10 × 7 = 70", "1 × 7 = 7", "70 + 7 = 77"]);
+  });
+
+  it("renders multi-line explanations (>= 2 lines) across mixed, big, bodmas, and algebra", async () => {
+    seedActiveSession([
+      makeProblem({
+        category: "mixed",
+        problemType: "multiply-add",
+        prompt: "12 × 3 + 14 × 2",
+        answer: { kind: "number", value: fraction(64) },
+      }),
+      makeProblem({
+        category: "big",
+        problemType: "division",
+        prompt: "144 ÷ 12",
+        answer: { kind: "number", value: fraction(12) },
+      }),
+      makeProblem({
+        category: "bodmas",
+        problemType: "bodmas-brackets",
+        prompt: "12 + 3 × (8 − 4)",
+        answer: { kind: "number", value: fraction(24) },
+      }),
+      makeProblem({
+        category: "algebra",
+        problemType: "linear-equation",
+        prompt: "Solve: 2x + 3 = 11",
+        answer: { kind: "number", value: fraction(4) },
+      }),
+    ]);
+
+    const { container } = await renderPlay();
+
+    for (let i = 0; i < 4; i++) {
+      fireEvent.click(screen.getByRole("button", { name: "1" }));
+      fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+      await waitFor(() => expect(container.querySelector(".fix")).toBeInTheDocument());
+      const spans = container.querySelectorAll(".fix p.hand span");
+      expect(spans.length).toBeGreaterThanOrEqual(2);
+
+      if (i < 3) {
+        fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+        await waitFor(() => expect(container.querySelector(".fix")).not.toBeInTheDocument());
+      }
+    }
+  });
+});
