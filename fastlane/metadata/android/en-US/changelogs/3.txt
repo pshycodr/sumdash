@@ -1,0 +1,5 @@
+v1.1.0:
+- Wrap long questions, answers, and hints cleanly across all screen sizes without horizontal overflow
+- Render wrong-answer explanations as separate step-by-step highlighted lines across all math topics
+- Show all original session questions on post-review result sheets, marking retry-corrected answers distinctly
+- Preserve original sheet settings when starting a new sheet after reviewing mistakes

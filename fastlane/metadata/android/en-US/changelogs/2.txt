@@ -1,0 +1,3 @@
+v1.0.1:
+- Add Android adaptive launcher icons and light/night splash screen drawables
+- Fix Android Gradle build and release packaging configuration
