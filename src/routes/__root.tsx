@@ -5,6 +5,7 @@ import { setNextTransitionDirection } from "@/components/pageTransitionDirection
 import { Toaster } from "@/components/ui/sonner";
 import { initDatabase } from "@/db";
 import { useAndroidBack } from "@/platform/backHandler";
+import { useReminderStore } from "@/stores/reminders";
 import { useSettingsStore } from "@/stores/settings";
 
 export const Route = createRootRoute({
@@ -13,16 +14,33 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   const hydrate = useSettingsStore((s) => s.hydrate);
+  const hydrateReminders = useReminderStore((s) => s.hydrate);
   const location = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
     void hydrate();
+    void hydrateReminders();
     void initDatabase();
-  }, [hydrate]);
+  }, [hydrate, hydrateReminders]);
 
   useAndroidBack(
     useCallback(() => {
+      if (
+        location.pathname === "/reminders/daily" ||
+        location.pathname === "/reminders/progress" ||
+        location.pathname === "/reminders/week" ||
+        location.pathname === "/reminders/suggestions"
+      ) {
+        setNextTransitionDirection("back");
+        void navigate({ to: "/reminders" });
+        return true;
+      }
+      if (location.pathname === "/reminders") {
+        setNextTransitionDirection("back");
+        void navigate({ to: "/settings" });
+        return true;
+      }
       if (
         location.pathname === "/stats" ||
         location.pathname === "/settings" ||

@@ -1,6 +1,9 @@
-import { ArrowRight } from "@phosphor-icons/react";
+import { ArrowRight, GearSix } from "@phosphor-icons/react";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { setNextTransitionDirection } from "@/components/pageTransitionDirection";
+import { RemindersIntroModal } from "@/components/reminders/RemindersIntroModal";
+import { RemindersPointer } from "@/components/reminders/RemindersPointer";
 import { Choice } from "@/components/squared/Choice";
 import { showMath } from "@/components/squared/display";
 import { getDecadeNumbers, getLevelExample, SUBJECT_TABS } from "@/components/squared/homeHelpers";
@@ -20,6 +23,8 @@ import {
 import { computeTableFacts } from "@/db/facts";
 import { computeStreaks } from "@/db/stats";
 import { type CategoryId, getCategoryMeta } from "@/engine";
+import { isAndroid12OrOlder } from "@/platform/notifications";
+import { useReminderSettings } from "@/stores/reminders";
 import { useActiveSessionStore } from "@/stores/session";
 import { type SessionConfig, useSettingsStore } from "@/stores/settings";
 
@@ -35,6 +40,12 @@ export function HomePage() {
   const setCategoryLevel = useSettingsStore((s) => s.setCategoryLevel);
   const selectedTables = useSettingsStore((s) => s.selectedTables);
   const setSelectedTables = useSettingsStore((s) => s.setSelectedTables);
+
+  const remindersHydrated = useReminderSettings().hydrated;
+  const introDone = useReminderSettings().introDone;
+  const pointerVisible = useReminderSettings().pointerVisible;
+  const markIntroDone = useReminderSettings().markIntroDone;
+  const setPointerVisible = useReminderSettings().setPointerVisible;
 
   const startNewSession = useActiveSessionStore((s) => s.startNewSession);
 
@@ -173,7 +184,20 @@ export function HomePage() {
             <b className="hand">{streak}</b> day streak
           </span>
         </div>
+        <button
+          type="button"
+          className="rem-gear"
+          aria-label="Settings"
+          onClick={() => {
+            void setPointerVisible(false);
+            void navigate({ to: "/settings" });
+          }}
+        >
+          <GearSix size={24} weight="bold" aria-hidden="true" />
+          {pointerVisible && onboardingDone && <i className="rem-ring" aria-hidden="true" />}
+        </button>
       </header>
+      <RemindersPointer visible={pointerVisible && onboardingDone && remindersHydrated} />
 
       <nav className="subjects" role="tablist" aria-label="Subjects">
         {SUBJECT_TABS.map((tab) => (
@@ -262,6 +286,22 @@ export function HomePage() {
       />
 
       <SqOnboardingCover open={!onboardingDone} onDone={() => setOnboardingDone(true)} />
+
+      <RemindersIntroModal
+        open={onboardingDone && remindersHydrated && !introDone}
+        onSetup={() => {
+          void markIntroDone();
+          setNextTransitionDirection("forward");
+          void navigate({ to: "/reminders", search: { setup: true } });
+        }}
+        onLater={() => {
+          void (async () => {
+            await markIntroDone();
+            const skip = await isAndroid12OrOlder();
+            await setPointerVisible(!skip);
+          })();
+        }}
+      />
 
       <SqRecoveryCover
         open={onboardingDone && interrupted !== null}

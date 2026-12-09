@@ -13,6 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as PlaySessionIdRouteImport } from './routes/play/$sessionId'
+import { Route as RemindersIndexRouteImport } from './routes/reminders/index'
+import { Route as RemindersDailyRouteImport } from './routes/reminders/daily'
+import { Route as RemindersProgressRouteImport } from './routes/reminders/progress'
+import { Route as RemindersSuggestionsRouteImport } from './routes/reminders/suggestions'
+import { Route as RemindersWeekRouteImport } from './routes/reminders/week'
 import { Route as ReportSessionIdRouteImport } from './routes/report/$sessionId'
 import { Route as SetupCategoryIdRouteImport } from './routes/setup/$categoryId'
 
@@ -36,6 +41,31 @@ const PlaySessionIdRoute = PlaySessionIdRouteImport.update({
   path: '/play/$sessionId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RemindersIndexRoute = RemindersIndexRouteImport.update({
+  id: '/reminders/',
+  path: '/reminders/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RemindersDailyRoute = RemindersDailyRouteImport.update({
+  id: '/reminders/daily',
+  path: '/reminders/daily',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RemindersProgressRoute = RemindersProgressRouteImport.update({
+  id: '/reminders/progress',
+  path: '/reminders/progress',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RemindersSuggestionsRoute = RemindersSuggestionsRouteImport.update({
+  id: '/reminders/suggestions',
+  path: '/reminders/suggestions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RemindersWeekRoute = RemindersWeekRouteImport.update({
+  id: '/reminders/week',
+  path: '/reminders/week',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportSessionIdRoute = ReportSessionIdRouteImport.update({
   id: '/report/$sessionId',
   path: '/report/$sessionId',
@@ -52,16 +82,26 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
   '/play/$sessionId': typeof PlaySessionIdRoute
+  '/reminders/daily': typeof RemindersDailyRoute
+  '/reminders/progress': typeof RemindersProgressRoute
+  '/reminders/suggestions': typeof RemindersSuggestionsRoute
+  '/reminders/week': typeof RemindersWeekRoute
   '/report/$sessionId': typeof ReportSessionIdRoute
   '/setup/$categoryId': typeof SetupCategoryIdRoute
+  '/reminders/': typeof RemindersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
   '/play/$sessionId': typeof PlaySessionIdRoute
+  '/reminders/daily': typeof RemindersDailyRoute
+  '/reminders/progress': typeof RemindersProgressRoute
+  '/reminders/suggestions': typeof RemindersSuggestionsRoute
+  '/reminders/week': typeof RemindersWeekRoute
   '/report/$sessionId': typeof ReportSessionIdRoute
   '/setup/$categoryId': typeof SetupCategoryIdRoute
+  '/reminders': typeof RemindersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -69,8 +109,13 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
   '/play/$sessionId': typeof PlaySessionIdRoute
+  '/reminders/daily': typeof RemindersDailyRoute
+  '/reminders/progress': typeof RemindersProgressRoute
+  '/reminders/suggestions': typeof RemindersSuggestionsRoute
+  '/reminders/week': typeof RemindersWeekRoute
   '/report/$sessionId': typeof ReportSessionIdRoute
   '/setup/$categoryId': typeof SetupCategoryIdRoute
+  '/reminders/': typeof RemindersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -79,24 +124,39 @@ export interface FileRouteTypes {
     | '/settings'
     | '/stats'
     | '/play/$sessionId'
+    | '/reminders/daily'
+    | '/reminders/progress'
+    | '/reminders/suggestions'
+    | '/reminders/week'
     | '/report/$sessionId'
     | '/setup/$categoryId'
+    | '/reminders/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/settings'
     | '/stats'
     | '/play/$sessionId'
+    | '/reminders/daily'
+    | '/reminders/progress'
+    | '/reminders/suggestions'
+    | '/reminders/week'
     | '/report/$sessionId'
     | '/setup/$categoryId'
+    | '/reminders'
   id:
     | '__root__'
     | '/'
     | '/settings'
     | '/stats'
     | '/play/$sessionId'
+    | '/reminders/daily'
+    | '/reminders/progress'
+    | '/reminders/suggestions'
+    | '/reminders/week'
     | '/report/$sessionId'
     | '/setup/$categoryId'
+    | '/reminders/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -104,8 +164,13 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   StatsRoute: typeof StatsRoute
   PlaySessionIdRoute: typeof PlaySessionIdRoute
+  RemindersDailyRoute: typeof RemindersDailyRoute
+  RemindersProgressRoute: typeof RemindersProgressRoute
+  RemindersSuggestionsRoute: typeof RemindersSuggestionsRoute
+  RemindersWeekRoute: typeof RemindersWeekRoute
   ReportSessionIdRoute: typeof ReportSessionIdRoute
   SetupCategoryIdRoute: typeof SetupCategoryIdRoute
+  RemindersIndexRoute: typeof RemindersIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -138,6 +203,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlaySessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reminders/': {
+      id: '/reminders/'
+      path: '/reminders'
+      fullPath: '/reminders/'
+      preLoaderRoute: typeof RemindersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reminders/daily': {
+      id: '/reminders/daily'
+      path: '/reminders/daily'
+      fullPath: '/reminders/daily'
+      preLoaderRoute: typeof RemindersDailyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reminders/progress': {
+      id: '/reminders/progress'
+      path: '/reminders/progress'
+      fullPath: '/reminders/progress'
+      preLoaderRoute: typeof RemindersProgressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reminders/suggestions': {
+      id: '/reminders/suggestions'
+      path: '/reminders/suggestions'
+      fullPath: '/reminders/suggestions'
+      preLoaderRoute: typeof RemindersSuggestionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reminders/week': {
+      id: '/reminders/week'
+      path: '/reminders/week'
+      fullPath: '/reminders/week'
+      preLoaderRoute: typeof RemindersWeekRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/report/$sessionId': {
       id: '/report/$sessionId'
       path: '/report/$sessionId'
@@ -160,8 +260,13 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   StatsRoute: StatsRoute,
   PlaySessionIdRoute: PlaySessionIdRoute,
+  RemindersDailyRoute: RemindersDailyRoute,
+  RemindersProgressRoute: RemindersProgressRoute,
+  RemindersSuggestionsRoute: RemindersSuggestionsRoute,
+  RemindersWeekRoute: RemindersWeekRoute,
   ReportSessionIdRoute: ReportSessionIdRoute,
   SetupCategoryIdRoute: SetupCategoryIdRoute,
+  RemindersIndexRoute: RemindersIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,6 +1,8 @@
-import { DownloadSimple, Minus, Plus, UploadSimple } from "@phosphor-icons/react";
-import { type ChangeEvent, useRef } from "react";
+import { CaretRight, DownloadSimple, Minus, Plus, UploadSimple } from "@phosphor-icons/react";
+import { useNavigate } from "@tanstack/react-router";
+import { type ChangeEvent, useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { setNextTransitionDirection } from "@/components/pageTransitionDirection";
 import { Choice } from "@/components/squared/Choice";
 import { HoldButton } from "@/components/squared/HoldButton";
 import { SqShell } from "@/components/squared/SqShell";
@@ -12,12 +14,15 @@ import {
   importDatabaseBackup,
   resetDatabase,
 } from "@/db";
+import { useReminderPermission } from "@/pages/reminders/useReminderPermission";
 import { exportJsonBackup } from "@/platform/backup";
+import { useReminderSettings } from "@/stores/reminders";
 import { useSettingsStore } from "@/stores/settings";
 
 const GOAL_PRESETS = [10, 20, 30, 50] as const;
 
 export function SettingsPage() {
+  const navigate = useNavigate();
   const theme = useSettingsStore((s) => s.theme);
   const haptics = useSettingsStore((s) => s.haptics);
   const autoAdvance = useSettingsStore((s) => s.autoAdvance);
@@ -30,6 +35,20 @@ export function SettingsPage() {
   const setInstantCheck = useSettingsStore((s) => s.setInstantCheck);
   const setDailyGoal = useSettingsStore((s) => s.setDailyGoal);
   const resetSettings = useSettingsStore((s) => s.resetSettings);
+
+  const { setPointerVisible } = useReminderSettings();
+  const { permission } = useReminderPermission();
+
+  useEffect(() => {
+    void setPointerVisible(false);
+  }, [setPointerVisible]);
+
+  const reminderStatus =
+    permission === "granted"
+      ? "On"
+      : permission === "not_asked"
+        ? "Not turned on yet"
+        : "Off in Android settings";
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -133,6 +152,24 @@ export function SettingsPage() {
             onPick={setDailyGoal}
             label={(v) => <b className="hand">{v}</b>}
           />
+        </div>
+
+        <h2 className="h2">Reminders</h2>
+        <div className="panel">
+          <button
+            type="button"
+            className="row"
+            onClick={() => {
+              setNextTransitionDirection("forward");
+              void navigate({ to: "/reminders" });
+            }}
+          >
+            <span>
+              <strong>Reminders</strong>
+              <small>{reminderStatus}</small>
+            </span>
+            <CaretRight size={20} weight="bold" aria-hidden="true" />
+          </button>
         </div>
 
         <h2 className="h2">Backup</h2>
