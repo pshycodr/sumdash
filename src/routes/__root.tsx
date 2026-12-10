@@ -4,6 +4,7 @@ import { PageTransition } from "@/components/PageTransition";
 import { setNextTransitionDirection } from "@/components/pageTransitionDirection";
 import { Toaster } from "@/components/ui/sonner";
 import { initDatabase } from "@/db";
+import { initNotificationScheduler } from "@/notifications/scheduler";
 import { useAndroidBack } from "@/platform/backHandler";
 import { useReminderStore } from "@/stores/reminders";
 import { useSettingsStore } from "@/stores/settings";
@@ -22,7 +23,10 @@ function RootLayout() {
     void hydrate();
     void hydrateReminders();
     void initDatabase();
-  }, [hydrate, hydrateReminders]);
+    return initNotificationScheduler((route) => {
+      void navigate({ to: route });
+    });
+  }, [hydrate, hydrateReminders, navigate]);
 
   useAndroidBack(
     useCallback(() => {

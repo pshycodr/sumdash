@@ -20,7 +20,14 @@ import { SqPauseCover } from "@/components/squared/SqPauseCover";
 import { SqShell } from "@/components/squared/SqShell";
 import { PenRing } from "@/components/squared/PenRing";
 import { Tick } from "@/components/squared/Tick";
-import { type AttemptRecord, completeSessionWithAttempts, getLocalDateString } from "@/db";
+import {
+  type AttemptRecord,
+  completeSessionWithAttempts,
+  getAllAttempts,
+  getLocalDateString,
+} from "@/db";
+import { groupAnsweredByDate } from "@/db/stats";
+import { updateGoalProgressNotification } from "@/notifications/scheduler";
 import {
   checkDetailed,
   formatAnswer,
@@ -48,6 +55,8 @@ export function PlayPage() {
   const haptics = useSettingsStore((s) => s.haptics);
   const autoAdvance = useSettingsStore((s) => s.autoAdvance);
   const instantCheck = useSettingsStore((s) => s.instantCheck);
+  const dailyGoal = useSettingsStore((s) => s.dailyGoal);
+  const priorTodayCountRef = useRef<number | null>(null);
 
   const [index, setIndex] = useState(0);
   const [fieldA, setFieldA] = useState("");
@@ -71,6 +80,27 @@ export function PlayPage() {
   const currentProblem: Problem | undefined = problems[index];
   const isTwoField =
     currentProblem?.answer.kind === "pair" || currentProblem?.answer.kind === "completeSquare";
+
+  const answeredInSession = Object.keys(marks).length;
+  useEffect(() => {
+    if (answeredInSession === 0) return;
+    let active = true;
+    void (async () => {
+      if (priorTodayCountRef.current === null) {
+        const all = await getAllAttempts();
+        const byDate = groupAnsweredByDate(all);
+        priorTodayCountRef.current = byDate.get(getLocalDateString()) ?? 0;
+      }
+      if (!active) return;
+      void updateGoalProgressNotification(
+        priorTodayCountRef.current + answeredInSession,
+        dailyGoal,
+      );
+    })();
+    return () => {
+      active = false;
+    };
+  }, [answeredInSession, dailyGoal]);
 
   const finishSession = useCallback(async () => {
     if (!sessionId || finishingRef.current) return;

@@ -1,6 +1,6 @@
 import { ArrowLeft } from "@phosphor-icons/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { setNextTransitionDirection } from "@/components/pageTransitionDirection";
 import {
@@ -11,6 +11,8 @@ import {
 import { PermissionBanner } from "@/components/reminders/PermissionBanner";
 import { ReminderSwitch } from "@/components/reminders/ReminderSwitch";
 import { SqShell } from "@/components/squared/SqShell";
+import { nativeClearIgnoredNotice, nativeGetNotificationMeta } from "@/notifications/bridge";
+import { rescheduleAllNotifications } from "@/notifications/scheduler";
 import { useAndroidBack } from "@/platform/backHandler";
 import { isAndroid12OrOlder, openAndroidAppSettings } from "@/platform/notifications";
 import { useReminderSettings } from "@/stores/reminders";
@@ -35,11 +37,18 @@ export function RemindersListPage() {
   } = useReminderSettings();
 
   const { permission, requestPermission, maybeRequestOnEnable } = useReminderPermission();
+  const [ignoredNotice, setIgnoredNotice] = useState(false);
 
   useEffect(() => {
     if (!hydrated) {
       void hydrate();
     }
+    void nativeGetNotificationMeta().then((meta) => {
+      if (meta.ignoredNoticePending) {
+        setIgnoredNotice(true);
+        void nativeClearIgnoredNotice();
+      }
+    });
   }, [hydrated, hydrate]);
 
   const handleSetupLaterBack = useCallback(() => {
@@ -79,6 +88,7 @@ export function RemindersListPage() {
     const android12OrOlder = await isAndroid12OrOlder();
     if (android12OrOlder || permission === "granted") {
       await setPointerVisible(false);
+      void rescheduleAllNotifications("settings");
       setNextTransitionDirection("back");
       void navigate({ to: "/" });
       toast("Reminders are on");
@@ -88,6 +98,7 @@ export function RemindersListPage() {
     const result = await requestPermission();
     if (result === "granted") {
       await setPointerVisible(false);
+      void rescheduleAllNotifications("settings");
       setNextTransitionDirection("back");
       void navigate({ to: "/" });
       toast("Reminders are on");
@@ -142,6 +153,15 @@ export function RemindersListPage() {
             onAllow={() => void requestPermission()}
             onOpenSettings={() => void openAndroidAppSettings()}
           />
+        )}
+
+        {!isSetup && ignoredNotice && (
+          <div className="rem-banner" role="status" aria-live="polite">
+            <span>Daily reminder moved to every other day after 5 ignored reminders.</span>
+            <button type="button" onClick={() => setIgnoredNotice(false)}>
+              OK
+            </button>
+          </div>
         )}
 
         <button
