@@ -35,13 +35,13 @@ describe("SetupPage", () => {
     expect(screen.getByRole("heading", { name: "Algebra" })).toBeInTheDocument();
 
     // Select level 2 ("Medium") -> reveals levelMode toggle
-    fireEvent.click(screen.getByRole("button", { name: "Medium" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Up to this level" }));
+    fireEvent.click(screen.getByRole("button", { name: /Medium/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Up to this level" }));
 
     // Toggle Endless then back to Fixed count
-    fireEvent.click(screen.getByRole("radio", { name: "Endless" }));
+    fireEvent.click(screen.getByRole("button", { name: "Endless" }));
     expect(screen.queryByPlaceholderText("Custom count (1–500)")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Fixed count" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fixed count" }));
 
     // Preset then custom count
     fireEvent.click(screen.getByRole("button", { name: "50" }));

@@ -1,10 +1,11 @@
-import { ArrowLeft, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { AppShell } from "@/components/AppShell";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { setNextTransitionDirection } from "@/components/pageTransitionDirection";
+import { Choice } from "@/components/squared/Choice";
+import { showMath } from "@/components/squared/display";
+import { getLevelExample } from "@/components/squared/homeHelpers";
+import { SqShell } from "@/components/squared/SqShell";
 import { type CategoryId, getCategoryMeta } from "@/engine";
 import { useActiveSessionStore } from "@/stores/session";
 import { type SessionConfig, useSettingsStore } from "@/stores/settings";
@@ -66,153 +67,136 @@ export function SetupPage() {
     void navigate({ to: "/play/$sessionId", params: { sessionId }, replace: true });
   };
 
+  const activeTimeLabel = TIME_LIMITS.find((o) => o.value === timeLimitMs)?.label ?? "Off";
+
   return (
-    <AppShell hideNav>
-      <div className="flex flex-1 flex-col gap-4 pb-4">
-        <header className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Back to home"
-            className="size-12"
-            onClick={() => void navigate({ to: "/" })}
-          >
-            <ArrowLeft className="size-5" />
-          </Button>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">{meta.name}</h1>
-            <p className="text-xs text-muted-foreground">{meta.description}</p>
-          </div>
-        </header>
+    <SqShell hideNav>
+      <header className="bar bar--results">
+        <button
+          type="button"
+          className="square"
+          aria-label="Back to home"
+          onClick={() => {
+            setNextTransitionDirection("back");
+            void navigate({ to: "/" });
+          }}
+        >
+          <ArrowLeft size={20} weight="bold" />
+        </button>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold">Level</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <div className="grid grid-cols-3 gap-2">
-              {meta.levels.map((lvl) => (
-                <Button
-                  key={lvl.level}
-                  type="button"
-                  variant={level === lvl.level ? "default" : "outline"}
-                  className="min-h-12 text-xs font-medium tabular-nums"
-                  onClick={() => setLevel(lvl.level)}
-                >
-                  {lvl.label}
-                </Button>
-              ))}
-            </div>
+        <div>
+          <h1 style={{ fontSize: 20, fontWeight: 850, letterSpacing: "-0.02em" }}>{meta.name}</h1>
+          <small>{meta.description}</small>
+        </div>
+      </header>
 
-            {level > 1 && (
-              <ToggleGroup
-                type="single"
-                value={levelMode}
-                onValueChange={(v) => {
-                  if (v === "single" || v === "upTo") setLevelMode(v);
-                }}
-                className="grid w-full grid-cols-2"
+      <div className="scroll">
+        <h2 className="h2">Level</h2>
+        {meta.id === "tables" ? (
+          <div className="setup-grid" role="group" aria-label="Level">
+            {meta.levels.map((lvl) => (
+              <button
+                key={lvl.level}
+                type="button"
+                className="hand"
+                aria-pressed={level === lvl.level}
+                onClick={() => setLevel(lvl.level)}
               >
-                <ToggleGroupItem value="single" className="min-h-12 text-xs">
-                  Only this level
-                </ToggleGroupItem>
-                <ToggleGroupItem value="upTo" className="min-h-12 text-xs">
-                  Up to this level
-                </ToggleGroupItem>
-              </ToggleGroup>
-            )}
-          </CardContent>
-        </Card>
+                {lvl.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="levels">
+            {meta.levels.map((lvl) => (
+              <button
+                key={lvl.level}
+                type="button"
+                aria-pressed={level === lvl.level}
+                onClick={() => setLevel(lvl.level)}
+              >
+                <strong>{lvl.label}</strong>
+                <span className="hand">{showMath(getLevelExample(meta.id, lvl.level))}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold">Session Mode</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <ToggleGroup
-              type="single"
-              value={mode}
-              onValueChange={(v) => {
-                if (v === "fixed" || v === "endless") setMode(v);
-              }}
-              className="grid w-full grid-cols-2"
-            >
-              <ToggleGroupItem value="fixed" className="min-h-12 text-sm">
-                Fixed count
-              </ToggleGroupItem>
-              <ToggleGroupItem value="endless" className="min-h-12 text-sm">
-                Endless
-              </ToggleGroupItem>
-            </ToggleGroup>
+        {level > 1 && (
+          <div className="upto">
+            <Choice
+              name="level-mode"
+              items={["single", "upTo"] as const}
+              value={levelMode}
+              onPick={setLevelMode}
+              label={(v) => (v === "single" ? "Only this level" : "Up to this level")}
+            />
+          </div>
+        )}
 
-            {mode === "fixed" && (
-              <div className="flex flex-col gap-2">
-                <div className="grid grid-cols-4 gap-2">
-                  {COUNT_PRESETS.map((n) => (
-                    <Button
-                      key={n}
-                      type="button"
-                      variant={!customCount && targetCount === n ? "default" : "outline"}
-                      className="min-h-12 tabular-nums"
-                      onClick={() => {
-                        setTargetCount(n);
-                        setCustomCount("");
-                      }}
-                    >
-                      {n}
-                    </Button>
-                  ))}
-                </div>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={500}
-                  placeholder="Custom count (1–500)"
-                  value={customCount}
-                  onChange={(e) => setCustomCount(e.target.value)}
-                  className="min-h-12 w-full rounded-md border border-input bg-background px-3 text-sm tabular-nums placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <h2 className="h2">Session mode</h2>
+        <div className="panel">
+          <Choice
+            name="session-mode"
+            items={["fixed", "endless"] as const}
+            value={mode}
+            onPick={setMode}
+            label={(v) => (v === "fixed" ? "Fixed count" : "Endless")}
+          />
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold">Per-Question Time Limit</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-5 gap-1.5">
-              {TIME_LIMITS.map((opt) => (
-                <Button
-                  key={opt.label}
-                  type="button"
-                  variant={timeLimitMs === opt.value ? "default" : "outline"}
-                  className="min-h-12 px-1 text-xs tabular-nums"
-                  onClick={() => setTimeLimitMs(opt.value)}
-                >
-                  {opt.label}
-                </Button>
-              ))}
+          {mode === "fixed" && (
+            <div className="setup-panel-pad">
+              <Choice
+                name="question-count"
+                items={COUNT_PRESETS}
+                value={customCount ? -1 : targetCount}
+                onPick={(n) => {
+                  setTargetCount(n);
+                  setCustomCount("");
+                }}
+                label={(n) => <b className="hand">{n}</b>}
+              />
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={500}
+                placeholder="Custom count (1–500)"
+                aria-label="Custom count"
+                value={customCount}
+                onChange={(e) => setCustomCount(e.target.value)}
+                className="setup-input"
+              />
             </div>
-          </CardContent>
-        </Card>
+          )}
+        </div>
 
-        <div className="mt-auto pt-2">
-          <Button
-            type="button"
-            size="lg"
-            disabled={starting}
-            className="min-h-14 w-full text-base font-semibold"
-            onClick={() => void handleStart()}
-          >
-            <Play className="size-5" data-icon="inline-start" />
-            Start Practice
-          </Button>
+        <h2 className="h2">Per-question time limit</h2>
+        <div className="panel">
+          <Choice
+            name="time-limit"
+            items={TIME_LIMITS.map((o) => o.label)}
+            value={activeTimeLabel}
+            onPick={(lbl) => {
+              const found = TIME_LIMITS.find((o) => o.label === lbl);
+              if (found) setTimeLimitMs(found.value);
+            }}
+            label={(lbl) => <b className="hand">{lbl}</b>}
+          />
         </div>
       </div>
-    </AppShell>
+
+      <footer className="actions">
+        <button
+          type="button"
+          className="btn"
+          disabled={starting}
+          onClick={() => void handleStart()}
+        >
+          <span>{starting ? "Opening sheet…" : "Start Practice"}</span>
+          <ArrowRight size={20} weight="bold" />
+        </button>
+      </footer>
+    </SqShell>
   );
 }

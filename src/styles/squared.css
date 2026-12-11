@@ -2145,6 +2145,46 @@
   background: var(--paper);
 }
 
+/* ---------- setup page ---------- */
+.setup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.setup-grid button {
+  min-height: 52px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  font-size: 17px;
+  font-weight: 700;
+}
+.setup-grid button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--onink);
+}
+.setup-panel-pad {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.setup-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+.setup-input::placeholder {
+  color: var(--mute);
+  font-weight: 600;
+}
+
 /* ---------- shorter phones ---------- */
 @container sq (max-height: 820px) {
   .question {
