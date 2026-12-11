@@ -150,8 +150,10 @@ describe("notification rules & scheduler", () => {
     expect(items.some((i) => i.typeId === "back")).toBe(true);
   });
 
-  it("schedules nothing and cancels pending when permission is denied", async () => {
-    vi.spyOn(notificationsPlatform, "checkReminderPermission").mockResolvedValue("blocked");
+  it("schedules nothing and cancels pending when permission is denied, then schedules when granted", async () => {
+    const permSpy = vi
+      .spyOn(notificationsPlatform, "checkReminderPermission")
+      .mockResolvedValue("blocked");
     const cancelAllSpy = vi.spyOn(bridge, "nativeCancelAllScheduled").mockResolvedValue(undefined);
     const scheduleSpy = vi.spyOn(bridge, "nativeScheduleBatch").mockResolvedValue(undefined);
 
@@ -159,6 +161,10 @@ describe("notification rules & scheduler", () => {
 
     expect(cancelAllSpy).toHaveBeenCalledTimes(1);
     expect(scheduleSpy).not.toHaveBeenCalled();
+
+    permSpy.mockResolvedValue("granted");
+    await rescheduleAllNotifications("settings");
+    expect(scheduleSpy).toHaveBeenCalledTimes(1);
   });
 
   it("throttles goal progress updates to 2 seconds and cancels when goal is reached", async () => {

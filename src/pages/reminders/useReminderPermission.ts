@@ -1,5 +1,6 @@
 import { App as CapApp } from "@capacitor/app";
 import { useCallback, useEffect, useState } from "react";
+import { rescheduleAllNotifications } from "@/notifications/scheduler";
 import {
   checkReminderPermission,
   type ReminderPermissionUiState,
@@ -53,6 +54,9 @@ export function useReminderPermission() {
   const requestPermission = useCallback(async () => {
     const next = await requestReminderPermission();
     setPermission(next);
+    if (next === "granted") {
+      void rescheduleAllNotifications("settings");
+    }
     return next;
   }, []);
 
