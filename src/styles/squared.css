@@ -510,6 +510,7 @@
   flex: none;
 }
 .nav button {
+  position: relative;
   height: 52px;
   display: flex;
   flex-direction: column;
@@ -1700,15 +1701,6 @@
 }
 
 /* ---------- reminders pages, modal, and pointer ---------- */
-.rem-gear {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
 .rem-ring {
   position: absolute;
   inset: 2px;
@@ -1716,6 +1708,14 @@
   border: 2.5px solid var(--red);
   animation: rem-ringp 1.6s ease-out infinite;
   pointer-events: none;
+}
+.rem-ring--nav {
+  inset: auto;
+  top: 2px;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
 }
 @keyframes rem-ringp {
   0% {
@@ -1729,8 +1729,8 @@
 }
 .rem-coach {
   position: absolute;
-  right: 12px;
-  top: calc(var(--top) + 64px);
+  right: 16px;
+  bottom: calc(max(8px, var(--bottom)) + 70px);
   z-index: 12;
   width: 240px;
   background: var(--ink);
@@ -1742,8 +1742,8 @@
 .rem-coach::before {
   content: "";
   position: absolute;
-  right: 20px;
-  top: -8px;
+  right: 46px;
+  bottom: -8px;
   width: 16px;
   height: 16px;
   background: var(--ink);

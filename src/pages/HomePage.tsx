@@ -1,4 +1,4 @@
-import { ArrowRight, GearSix } from "@phosphor-icons/react";
+import { ArrowRight } from "@phosphor-icons/react";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { setNextTransitionDirection } from "@/components/pageTransitionDirection";
@@ -184,18 +184,6 @@ export function HomePage() {
             <b className="hand">{streak}</b> day streak
           </span>
         </div>
-        <button
-          type="button"
-          className="rem-gear"
-          aria-label="Settings"
-          onClick={() => {
-            void setPointerVisible(false);
-            void navigate({ to: "/settings" });
-          }}
-        >
-          <GearSix size={24} weight="bold" aria-hidden="true" />
-          {pointerVisible && onboardingDone && <i className="rem-ring" aria-hidden="true" />}
-        </button>
       </header>
       <RemindersPointer visible={pointerVisible && onboardingDone && remindersHydrated} />
 
