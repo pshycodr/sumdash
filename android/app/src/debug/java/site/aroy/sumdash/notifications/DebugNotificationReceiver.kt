@@ -16,6 +16,10 @@ class DebugNotificationReceiver : BroadcastReceiver() {
             String(Base64.decode(it, Base64.DEFAULT), Charsets.UTF_8)
         } ?: intent.getStringExtra("payload") ?: return
         val obj = JSONObject(raw)
+        if (intent.getBooleanExtra("schedule", false)) {
+            SumdashAlarmScheduler.schedule(context, obj)
+            return
+        }
         NotificationBuilder.show(context, obj)
     }
 }
