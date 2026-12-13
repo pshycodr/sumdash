@@ -344,7 +344,7 @@ object PosterRenderer {
         val progress = data.optDouble("progress", 0.88).toFloat().coerceIn(0f, 1f)
 
         drawBaselineText(canvas, "Streak", 18f * SCALE, 16f * SCALE, lblPaint(context, pal.soft))
-        drawBaselineText(canvas, streak.toString(), 10f * SCALE, 32f * SCALE, handPaint(context, pal.hi, 112f))
+        drawBaselineText(canvas, streak.toString(), 12f * SCALE, 24f * SCALE, handPaint(context, pal.hi, 96f))
 
         val rightLbl = lblPaint(context, pal.soft).apply { textAlign = Paint.Align.RIGHT }
         drawBaselineText(canvas, "time left today", POSTER_WIDTH - 20f * SCALE, 20f * SCALE, rightLbl)
@@ -358,7 +358,7 @@ object PosterRenderer {
         drawBaselineText(canvas, "do not break it", POSTER_WIDTH - 20f * SCALE, 98f * SCALE, notePaint)
         canvas.restore()
 
-        val barTop = POSTER_HEIGHT - 24f * SCALE
+        val barTop = POSTER_HEIGHT - 20f * SCALE
         val barLeft = 18f * SCALE
         val barRight = POSTER_WIDTH - 18f * SCALE
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(41, 255, 255, 255) }
@@ -494,26 +494,76 @@ object PosterRenderer {
         drawBaselineText(canvas, secText, 12f * SCALE, 24f * SCALE, handPaint(context, pal.fg, 96f))
         drawBaselineText(canvas, "s", 142f * SCALE, 80f * SCALE, lblPaint(context, pal.soft, 24f))
 
+        val ovalLeft = 14f * SCALE
+        val ovalTop = 124f * SCALE
+        val ovalW = 128f * SCALE
+        val ovalH = 38f * SCALE
+        val ovalCx = ovalLeft + ovalW / 2f
+        val ovalCy = ovalTop + ovalH / 2f
+
         canvas.save()
-        canvas.rotate(-3f, 75f * SCALE, 147f * SCALE)
-        drawMarkCircle(canvas, 16f * SCALE, 130f * SCALE, 118f * SCALE, 34f * SCALE, pal.acc, 3f)
-        drawBaselineText(canvas, "best yet", 24f * SCALE, 132f * SCALE, handPaint(context, pal.acc, 22f))
+        canvas.rotate(-3f, ovalCx, ovalCy)
+        drawMarkCircle(canvas, ovalLeft, ovalTop, ovalW, ovalH, pal.acc, 3f)
+        val bestPaint = handPaint(context, pal.acc, 20f).apply { textAlign = Paint.Align.CENTER }
+        val fm = bestPaint.fontMetrics
+        canvas.drawText("best yet", ovalCx, ovalCy - (fm.ascent + fm.descent) / 2f, bestPaint)
         canvas.restore()
 
-        val chartLeft = 196f * SCALE
-        val chartTop = 20f * SCALE
-        val linePath = scaledSvgPath("M6 24 L32 38 L58 52 L84 62 L110 108", 130f, 130f, chartLeft, chartTop, 130f * SCALE, 130f * SCALE)
+        val axisLeft = 192f * SCALE
+        val axisTop = 28f * SCALE
+        val axisRight = 328f * SCALE
+        val axisBottom = 138f * SCALE
+        val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = pal.soft
+            strokeWidth = 2f * SCALE
+            strokeCap = Paint.Cap.ROUND
+        }
+        val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.argb(45, Color.red(pal.soft), Color.green(pal.soft), Color.blue(pal.soft))
+            strokeWidth = 1f * SCALE
+        }
+        for (frac in listOf(0.25f, 0.5f, 0.75f)) {
+            val gy = axisTop + (axisBottom - axisTop) * frac
+            canvas.drawLine(axisLeft, gy, axisRight, gy, guidePaint)
+        }
+        canvas.drawLine(axisLeft, axisTop, axisLeft, axisBottom, axisPaint)
+        canvas.drawLine(axisLeft, axisBottom, axisRight, axisBottom, axisPaint)
+
+        drawBaselineText(canvas, "sec", axisLeft - 2f * SCALE, 12f * SCALE, lblPaint(context, pal.soft, 10f))
+        val runsLbl = lblPaint(context, pal.soft, 10f).apply { textAlign = Paint.Align.RIGHT }
+        drawBaselineText(canvas, "sheets", axisRight, axisBottom + 5f * SCALE, runsLbl)
+
+        val points = listOf(
+            Pair(axisLeft + 14f * SCALE, axisTop + 16f * SCALE),
+            Pair(axisLeft + 40f * SCALE, axisTop + 28f * SCALE),
+            Pair(axisLeft + 66f * SCALE, axisTop + 40f * SCALE),
+            Pair(axisLeft + 92f * SCALE, axisTop + 48f * SCALE),
+            Pair(axisLeft + 118f * SCALE, axisTop + 88f * SCALE),
+        )
+        val linePath = Path().apply {
+            moveTo(points[0].first, points[0].second)
+            for (i in 1 until points.size) {
+                lineTo(points[i].first, points[i].second)
+            }
+        }
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             color = pal.fg
-            strokeWidth = 4.5f * SCALE
+            strokeWidth = 4f * SCALE
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
         canvas.drawPath(linePath, linePaint)
 
-        val cx = chartLeft + 110f * SCALE
-        val cy = chartTop + 108f * SCALE
+        val ptDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.fg }
+        for (i in 0 until points.size - 1) {
+            canvas.drawCircle(points[i].first, points[i].second, 3.5f * SCALE, ptDotPaint)
+        }
+
+        val cx = points.last().first
+        val cy = points.last().second
         val dotFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.hi }
         val dotStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -623,21 +673,23 @@ object PosterRenderer {
         drawGridBackground(canvas, pal)
 
         val expr = data.optString("trickExpr", "35²")
-        val step1 = data.optString("trickStep1", "3 × 4")
-        val step1Val = data.optString("trickStep1Val", "12")
-        val step2 = data.optString("trickStep2", "then 25")
+        val step1 = data.optString("trickStep1", "1) 3 × (3+1) = 12")
+        val step1Val = data.optString("trickStep1Val", "")
+        val step2 = data.optString("trickStep2", "2) 5² = 25 → join")
         val answer = data.optString("trickAnswer", "1225")
 
         drawBaselineText(canvas, "Trick of the day", 18f * SCALE, 16f * SCALE, lblPaint(context, pal.soft))
-        drawBaselineText(canvas, expr, 16f * SCALE, 34f * SCALE, handPaint(context, pal.fg, 72f))
-        drawBaselineText(canvas, "→", 164f * SCALE, 50f * SCALE, handPaint(context, pal.soft, 30f))
-        drawBaselineText(canvas, step1, 208f * SCALE, 34f * SCALE, handPaint(context, pal.soft, 19f))
-        drawBaselineText(canvas, step1Val, 268f * SCALE, 30f * SCALE, handPaint(context, pal.fg, 30f))
-        drawBaselineText(canvas, step2, 208f * SCALE, 80f * SCALE, handPaint(context, pal.soft, 19f))
+        drawBaselineText(canvas, expr, 16f * SCALE, 42f * SCALE, handPaint(context, pal.fg, 60f))
+        drawBaselineText(canvas, "→", 136f * SCALE, 56f * SCALE, handPaint(context, pal.soft, 26f))
+        drawBaselineText(canvas, step1, 174f * SCALE, 34f * SCALE, handPaint(context, pal.fg, 19f))
+        if (step1Val.isNotEmpty() && !step1.contains("=")) {
+            drawBaselineText(canvas, step1Val, 278f * SCALE, 30f * SCALE, handPaint(context, pal.fg, 24f))
+        }
+        drawBaselineText(canvas, step2, 174f * SCALE, 66f * SCALE, handPaint(context, pal.soft, 19f))
 
         val hiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.hi }
-        canvas.drawRect(208f * SCALE, 130f * SCALE, 324f * SCALE, 154f * SCALE, hiPaint)
-        drawBaselineText(canvas, answer, 214f * SCALE, 106f * SCALE, handPaint(context, pal.fg, 48f))
+        canvas.drawRect(174f * SCALE, 128f * SCALE, 308f * SCALE, 152f * SCALE, hiPaint)
+        drawBaselineText(canvas, answer, 180f * SCALE, 102f * SCALE, handPaint(context, pal.fg, 46f))
         return bmp
     }
 

@@ -17,7 +17,7 @@ object NotificationChannels {
         ChannelSpec("sumdash_reminder", "Daily reminder", NotificationManager.IMPORTANCE_HIGH, false),
         ChannelSpec("sumdash_streak", "Streak at risk", NotificationManager.IMPORTANCE_HIGH, false),
         ChannelSpec("sumdash_question", "Question of the day", NotificationManager.IMPORTANCE_HIGH, false),
-        ChannelSpec("sumdash_goal", "Goal progress", NotificationManager.IMPORTANCE_LOW, true),
+        ChannelSpec("sumdash_goal", "Goal progress", NotificationManager.IMPORTANCE_DEFAULT, true),
         ChannelSpec("sumdash_done", "Goal reached", NotificationManager.IMPORTANCE_DEFAULT, true),
         ChannelSpec("sumdash_milestone", "Milestones", NotificationManager.IMPORTANCE_DEFAULT, true),
         ChannelSpec("sumdash_best", "Personal best", NotificationManager.IMPORTANCE_DEFAULT, true),
