@@ -35,9 +35,10 @@ bun run build
 
 Sumdash is a single-page React + TypeScript application packaged for Android with Capacitor:
 
-- **Routing & transitions (`src/routes/`, `src/router.ts`, `src/components/PageTransition.tsx`)**: File-based routes managed by `@tanstack/react-router` with hash history and typed route parameters (`/`, `/stats`, `/settings`, `/setup/$categoryId`, `/play/$sessionId`, `/report/$sessionId`). Navigation transitions use Web Animations API push/pop slides and tab crossfades while preserving outgoing DOM snapshots.
+- **Routing & transitions (`src/routes/`, `src/router.ts`, `src/components/PageTransition.tsx`)**: File-based routes managed by `@tanstack/react-router` with hash history and typed route parameters (`/`, `/stats`, `/settings`, `/reminders/*`, `/setup/$categoryId`, `/play/$sessionId`, `/report/$sessionId`). Navigation transitions use Web Animations API push/pop slides and tab crossfades while preserving outgoing DOM snapshots.
 - **Problem engine (`src/engine/`)**: Pure deterministic generators for `tables`, `mixed`, `big`, `bodmas`, and `algebra`, paired with a `mathjs`-based checker (`checker.ts`) and step-by-step explanation builder (`steps.ts`).
-- **State (`src/stores/`)**: Zustand stores manage user preferences (`settings.ts`, persisted via `@capacitor/preferences`) and active practice sessions (`session.ts`).
+- **State (`src/stores/`)**: Zustand stores manage user preferences (`settings.ts`, `reminders.ts`, persisted via `@capacitor/preferences`) and active practice sessions (`session.ts`).
+- **Notifications (`src/notifications/`, `android/app/src/main/java/site/aroy/sumdash/notifications/`)**: Offline reminder scheduling (`rules.ts`, `scheduler.ts`) bridged to native Android `AlarmManager` receivers, custom `PosterRenderer` bitmaps, and inline reply handling.
 - **Database (`src/db/`)**: Local SQLite persistence via Drizzle ORM (`drizzle-orm/sqlite-proxy`) with bundled Drizzle Kit SQL migrations (`src/db/migrations/`).
   - Android runtime: `@capacitor-community/sqlite` (unencrypted, WAL mode enabled, foreign keys enabled).
   - Browser preview: `sql.js` persisted to `localStorage`.
