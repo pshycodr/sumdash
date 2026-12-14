@@ -17,6 +17,11 @@
   <!--<a href="https://f-droid.org/packages/site.aroy.sumdash/">
     <img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">
   </a>-->
+
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22site.aroy.sumdash%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fpshycodr%2Fsumdash%22%2C%22author%22%3A%22pshycodr%22%2C%22name%22%3A%22Sumdash%22%7D">
+    <img src="https://github.com/ImranR98/apps.obtainium.imranr.dev/blob/main/public/badge_obtainium.png?raw=true" alt="Get it on GitHub" height="80">
+  </a>
+
   <a href="https://github.com/pshycodr/sumdash/releases/latest">
     <img src="https://raw.githubusercontent.com/rubenpgrady/get-it-on-github/refs/heads/main/get-it-on-github.png" alt="Get it on GitHub" height="80">
   </a>
@@ -42,7 +47,7 @@ Five practice topics are included:
 
 ## Get the app
 
-Sumdash ships as a native Android APK with no ads, no accounts, and no network permissions required. Grab the latest `.apk` from [GitHub Releases](https://github.com/pshycodr/sumdash/releases/latest) or F-Droid.
+Sumdash ships as a native Android APK with no ads, no accounts, and no network permissions required. Grab the latest `.apk` from [GitHub Releases](https://github.com/pshycodr/sumdash/releases/latest) or See above.
 
 <div align="center">
   <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Sumdash Android app" width="70%">
