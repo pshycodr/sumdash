@@ -103,6 +103,12 @@ Sumdash ships as a native Android APK with no ads, no accounts, and no network p
   - Stored locally in SQLite with JSON backup export and import
   - White, Night, and System themes
 
+- **Offline Reminders & Notifications**
+  - Customizable daily practice reminders, streak-at-risk countdowns, and weekly summaries
+  - Notebook-style Android poster notifications with deep-link actions and 90-minute snooze
+  - Inline `Question of the day` replies that grade answers directly from the notification shade
+  - Daily mental math tricks and level-up suggestions
+
 ---
 
 ## Getting started
