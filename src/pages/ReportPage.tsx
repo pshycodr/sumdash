@@ -1,8 +1,9 @@
 import { ArrowLeft, ArrowRight, ShareNetwork, X } from "@phosphor-icons/react";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Choice } from "@/components/squared/Choice";
+import { handleSheetFinishedNotifications } from "@/notifications/scheduler";
 import { showMath } from "@/components/squared/display";
 import { PenRing } from "@/components/squared/PenRing";
 import {
@@ -38,6 +39,15 @@ export function ReportPage() {
   const [attempts, setAttempts] = useState<MergedAttempt[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<SheetFilter>("all");
+  const notifiedSessionRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (loading || !session || attempts.length === 0) return;
+    if (notifiedSessionRef.current !== session.id) {
+      notifiedSessionRef.current = session.id;
+      void handleSheetFinishedNotifications(session, attempts);
+    }
+  }, [loading, session, attempts]);
 
   useEffect(() => {
     if (!sessionId) return;

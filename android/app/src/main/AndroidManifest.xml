@@ -27,8 +27,26 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+
+        <receiver
+            android:name="site.aroy.sumdash.notifications.SumdashNotificationReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="site.aroy.sumdash.notifications.SumdashActionReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="site.aroy.sumdash.notifications.SumdashBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- Permissions -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     
 </manifest>
