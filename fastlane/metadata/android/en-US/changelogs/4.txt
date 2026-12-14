@@ -1,0 +1,4 @@
+v1.2.0:
+- Add offline reminders setup in Settings with daily schedules, streak countdown alerts, weekly summaries, and mental math tricks
+- Render custom notebook-poster Android notifications with deep-link actions, 90-minute snooze, and inline Question of the day replies
+- Redesign the topic setup page in the Squared notebook aesthetic with per-level example previews

@@ -12,5 +12,6 @@ Practice and review:
 - Fixed-count (10, 25, 50, 100 sums) or endless sheets with optional per-question timers
 - Worked step-by-step solutions, mistake review sheets, and 3x weak-sums drills
 - Local SQLite storage with a 12-week practice calendar, median speed chart, and daily goal streaks
+- Offline practice reminders, streak alerts, weekly summaries, and inline Question of the day notifications
 - White, Night, and System themes, plus JSON backup export and import
 - 100% offline with no ads, accounts, or tracking
